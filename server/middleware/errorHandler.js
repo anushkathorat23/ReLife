@@ -1,0 +1,54 @@
+/**
+ * Central Express error handler returning the standard PRD API error format:
+ * { success: false, message: "...", errors: [...] }
+ */
+function errorHandler(err, req, res, next) {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Internal server error';
+  let errors = Array.isArray(err.errors) ? err.errors : [];
+
+  // Mongoose schema validation error
+  if (err.name === 'ValidationError') {
+    statusCode = 400;
+    message = 'Validation failed';
+    errors = Object.values(err.errors).map((e) => e.message);
+  }
+
+  // Invalid MongoDB ObjectId in URL params
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid ${err.path || 'identifier'} format`;
+    errors = [];
+  }
+
+  // Duplicate unique field (e.g. email already registered)
+  if (err.code === 11000) {
+    statusCode = 409;
+    const field = Object.keys(err.keyPattern || {})[0] || 'record';
+    message = `An account with this ${field} already exists`;
+    errors = [];
+  }
+
+  // Malformed JSON request body
+  if (err.type === 'entity.parse.failed') {
+    statusCode = 400;
+    message = 'Invalid JSON request body';
+    errors = [];
+  }
+
+  if (statusCode >= 500) {
+    console.error('Server Error:', err);
+  }
+
+  return res.status(statusCode).json({
+    success: false,
+    message,
+    errors,
+  });
+}
+
+module.exports = { errorHandler };
