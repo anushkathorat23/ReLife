@@ -1,5 +1,40 @@
-// Base URL for all backend API requests (proxied to Express during development)
-const API_BASE_URL = '/api';
+function getApiBaseUrl() {
+  const configuredUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+
+  if (!configuredUrl) {
+    if (import.meta.env.PROD) {
+      throw new Error(
+        'Production API is not configured. Set VITE_API_BASE_URL to the backend URL ending in /api, then rebuild the frontend.'
+      );
+    }
+    return '/api';
+  }
+
+  let url;
+  try {
+    url = new URL(configuredUrl);
+  } catch {
+    throw new Error(
+      'Invalid VITE_API_BASE_URL. Use an absolute backend URL such as https://relife-backend-34gm.onrender.com/api.'
+    );
+  }
+
+  const apiPath = url.pathname.replace(/\/+$/, '');
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    !apiPath.endsWith('/api') ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error(
+      'Invalid VITE_API_BASE_URL. Use an http(s) backend URL ending in /api, without credentials, query, or fragment.'
+    );
+  }
+
+  return `${url.origin}${apiPath}`;
+}
 
 // Single localStorage key used across the app for storing the JWT login token
 export const TOKEN_KEY = 'relife_token';
@@ -44,7 +79,7 @@ export function clearToken() {
  */
 function buildUrl(endpoint, params) {
   const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const base = `${API_BASE_URL}${normalizedPath}`;
+  const base = `${getApiBaseUrl()}${normalizedPath}`;
 
   if (!params || typeof params !== 'object') {
     return base;
@@ -87,25 +122,50 @@ async function request(endpoint, { method = 'GET', body, params, headers = {} } 
     requestHeaders['Content-Type'] = 'application/json';
   }
 
+  const url = buildUrl(endpoint, params);
   let response;
   try {
-    response = await fetch(buildUrl(endpoint, params), fetchOptions);
+    response = await fetch(url, fetchOptions);
   } catch {
     throw new Error('Unable to reach the server. Please check that the backend is running.');
   }
 
-  // Safely parse JSON response (handles empty responses gracefully)
+  // The API contract is JSON; a successful HTML/empty response often means the frontend served the request.
   let data = null;
+  const responseText = await response.text();
   const contentType = response.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
+  if (responseText.trim() && contentType.includes('application/json')) {
     try {
-      data = await response.json();
+      data = JSON.parse(responseText);
     } catch {
-      data = null;
+      if (response.ok) {
+        throw new Error(
+          `The server returned invalid JSON for ${method} ${endpoint}. Verify that VITE_API_BASE_URL points to the backend API.`
+        );
+      }
     }
+  } else if (responseText.trim() && response.ok) {
+    throw new Error(
+      `The server returned a non-JSON response for ${method} ${endpoint}. Verify that VITE_API_BASE_URL points to the backend API ending in /api.`
+    );
+  } else if (!responseText.trim() && response.ok) {
+    throw new Error(
+      `The server returned an empty response for ${method} ${endpoint}. Verify that the request reached the backend API.`
+    );
   }
 
-  // Throw a descriptive Error when the server returns 4xx or 5xx
+  if (data === null && response.ok) {
+    throw new Error(
+      `The server returned no valid JSON for ${method} ${endpoint}. Verify that VITE_API_BASE_URL points to the backend API.`
+    );
+  }
+
+  if (data !== null && (typeof data !== 'object' || Array.isArray(data)) && response.ok) {
+    throw new Error(
+      `The server returned an unexpected response for ${method} ${endpoint}. Expected a JSON object from the backend API.`
+    );
+  }
+
   if (!response.ok) {
     const serverMessage =
       data?.message ||
