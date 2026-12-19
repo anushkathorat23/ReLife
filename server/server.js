@@ -13,13 +13,25 @@ const dashboardRoutes = require('./routes/dashboardRoutes');
 
 dns.setServers(['8.8.8.8', '8.8.4.4']);
 
+const allowedOrigins = new Set(
+  [
+    'http://localhost:5173',
+    'https://relife-frontend.onrender.com',
+    process.env.CLIENT_ORIGIN,
+  ].filter(Boolean)
+);
+
 const app = express();
 
 // Basic security & request parsing middleware
 app.disable('x-powered-by');
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+    origin(origin, callback) {
+      callback(null, Boolean(origin && allowedOrigins.has(origin)));
+    },
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
 app.use(express.json({ limit: '1mb' }));
