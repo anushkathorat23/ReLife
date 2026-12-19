@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const Repair = require('../models/Repair');
 const { REPAIR_STATUSES } = require('../utils/constants');
+const { getRequestBody, isNotFutureDate } = require('../utils/validators');
 
 function parseDateInput(value) {
   if (value === null || value === undefined || value === '') return null;
@@ -59,6 +60,8 @@ function validateAndSanitizeRepair(body, existingRepair = null) {
     const parsedDate = parseDateInput(body.repairDate);
     if (parsedDate === null || parsedDate === undefined) {
       errors.push('Please provide a valid repair date.');
+    } else if (!isNotFutureDate(parsedDate)) {
+      errors.push('Repair date cannot be in the future.');
     } else {
       data.repairDate = parsedDate;
     }
@@ -130,20 +133,11 @@ async function findOwnedProductOrFail(productId, userId, res) {
     return null;
   }
 
-  const product = await Product.findById(productId);
+  const product = await Product.findOne({ _id: productId, ownerId: userId });
   if (!product) {
     res.status(404).json({
       success: false,
       message: 'Product not found.',
-      errors: [],
-    });
-    return null;
-  }
-
-  if (product.ownerId.toString() !== userId) {
-    res.status(403).json({
-      success: false,
-      message: 'You do not have permission to access repairs for this product.',
       errors: [],
     });
     return null;
@@ -162,20 +156,11 @@ async function findOwnedRepairOrFail(repairId, userId, res) {
     return null;
   }
 
-  const repair = await Repair.findById(repairId);
+  const repair = await Repair.findOne({ _id: repairId, ownerId: userId });
   if (!repair) {
     res.status(404).json({
       success: false,
       message: 'Repair record not found.',
-      errors: [],
-    });
-    return null;
-  }
-
-  if (repair.ownerId.toString() !== userId) {
-    res.status(403).json({
-      success: false,
-      message: 'You do not have permission to access this repair record.',
       errors: [],
     });
     return null;
@@ -232,7 +217,16 @@ async function createRepair(req, res, next) {
     const product = await findOwnedProductOrFail(req.params.id, req.userId, res);
     if (!product) return undefined;
 
-    const { errors, data } = validateAndSanitizeRepair(req.body);
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
+    const { errors, data } = validateAndSanitizeRepair(body);
     if (errors.length > 0) {
       return res.status(400).json({
         success: false,
@@ -265,7 +259,16 @@ async function updateRepair(req, res, next) {
     const repair = await findOwnedRepairOrFail(req.params.id, req.userId, res);
     if (!repair) return undefined;
 
-    const { errors, data } = validateAndSanitizeRepair(req.body, repair);
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
+    const { errors, data } = validateAndSanitizeRepair(body, repair);
     if (errors.length > 0) {
       return res.status(400).json({
         success: false,

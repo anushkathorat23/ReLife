@@ -7,7 +7,7 @@ function errorHandler(err, req, res, next) {
     return next(err);
   }
 
-  let statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || err.status || 500;
   let message = err.message || 'Internal server error';
   let errors = Array.isArray(err.errors) ? err.errors : [];
 
@@ -37,6 +37,12 @@ function errorHandler(err, req, res, next) {
   if (err.type === 'entity.parse.failed') {
     statusCode = 400;
     message = 'Invalid JSON request body';
+    errors = [];
+  }
+
+  if (err.type === 'entity.too.large') {
+    statusCode = 413;
+    message = 'Request body is too large';
     errors = [];
   }
 

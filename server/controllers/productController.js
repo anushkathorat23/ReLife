@@ -4,8 +4,9 @@ const Repair = require('../models/Repair');
 const ConditionHistory = require('../models/ConditionHistory');
 const DecisionRecord = require('../models/DecisionRecord');
 const { PRODUCT_CATEGORIES, PRODUCT_CONDITIONS } = require('../utils/constants');
-const { isNotFutureDate } = require('../utils/validators');
+const { getRequestBody, isNotFutureDate } = require('../utils/validators');
 const { computeWarrantyInfo } = require('../utils/warranty');
+const { runMongoTransaction } = require('../utils/transactions');
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -314,20 +315,11 @@ async function findOwnedProductOrFail(productId, userId, res) {
     return null;
   }
 
-  const product = await Product.findById(productId);
+  const product = await Product.findOne({ _id: productId, ownerId: userId });
   if (!product) {
     res.status(404).json({
       success: false,
       message: 'Product not found.',
-      errors: [],
-    });
-    return null;
-  }
-
-  if (product.ownerId.toString() !== userId) {
-    res.status(403).json({
-      success: false,
-      message: 'You do not have permission to access this product.',
       errors: [],
     });
     return null;
@@ -526,7 +518,16 @@ async function getProductById(req, res, next) {
  */
 async function createProduct(req, res, next) {
   try {
-    const { errors, data } = validateAndSanitizeProduct(req.body);
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
+    const { errors, data } = validateAndSanitizeProduct(body);
     if (errors.length > 0) {
       return res.status(400).json({
         success: false,
@@ -535,19 +536,37 @@ async function createProduct(req, res, next) {
       });
     }
 
-    const product = await Product.create({
-      ...data,
-      ownerId: req.userId,
+    const recordInitialCondition = async (product, session) => {
+      const conditionEntry = {
+        ownerId: req.userId,
+        productId: product._id,
+        condition: product.condition,
+        updatedDate: new Date(),
+        notes: 'Initial condition recorded at registration.',
+      };
+      if (session) {
+        await ConditionHistory.create([conditionEntry], { session });
+      } else {
+        await ConditionHistory.create(conditionEntry);
+      }
+    };
+
+    let product;
+    const transaction = await runMongoTransaction(async (session) => {
+      [product] = await Product.create([{ ...data, ownerId: req.userId }], { session });
+      await recordInitialCondition(product, session);
+      return product;
     });
 
-    // PRD Module 3: Saving a new product creates the first condition-history entry automatically
-    await ConditionHistory.create({
-      ownerId: req.userId,
-      productId: product._id,
-      condition: product.condition,
-      updatedDate: new Date(),
-      notes: 'Initial condition recorded at registration.',
-    });
+    if (!transaction.supported) {
+      product = await Product.create({ ...data, ownerId: req.userId });
+      try {
+        await recordInitialCondition(product, null);
+      } catch (err) {
+        await Product.deleteOne({ _id: product._id, ownerId: req.userId });
+        throw err;
+      }
+    }
 
     const [enriched] = await enrichProducts([product], req.userId);
 
@@ -569,7 +588,16 @@ async function updateProduct(req, res, next) {
     const product = await findOwnedProductOrFail(req.params.id, req.userId, res);
     if (!product) return undefined;
 
-    const { errors, data } = validateAndSanitizeProduct(req.body, product);
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
+    const { errors, data } = validateAndSanitizeProduct(body, product);
     if (errors.length > 0) {
       return res.status(400).json({
         success: false,
@@ -586,8 +614,44 @@ async function updateProduct(req, res, next) {
       });
     }
 
-    Object.assign(product, data);
-    await product.save();
+    const conditionChanged =
+      Object.prototype.hasOwnProperty.call(data, 'condition') &&
+      data.condition !== product.condition;
+    if (conditionChanged) {
+      const transaction = await runMongoTransaction(async (session) => {
+        const update = await Product.updateOne(
+          { _id: product._id, ownerId: req.userId },
+          { $set: data },
+          { session, runValidators: true }
+        );
+        if (update.matchedCount !== 1) {
+          const err = new Error('Product not found.');
+          err.statusCode = 404;
+          throw err;
+        }
+        await ConditionHistory.create(
+          [{
+            ownerId: req.userId,
+            productId: product._id,
+            condition: data.condition,
+            updatedDate: new Date(),
+            notes: 'Condition updated with product details.',
+          }],
+          { session }
+        );
+      });
+      if (!transaction.supported) {
+        return res.status(503).json({
+          success: false,
+          message: 'Condition updates require MongoDB transaction support.',
+          errors: [],
+        });
+      }
+      Object.assign(product, data);
+    } else {
+      Object.assign(product, data);
+      await product.save();
+    }
 
     const [enriched] = await enrichProducts([product], req.userId);
 
@@ -609,12 +673,31 @@ async function deleteProduct(req, res, next) {
     const product = await findOwnedProductOrFail(req.params.id, req.userId, res);
     if (!product) return undefined;
 
-    await Promise.all([
-      Repair.deleteMany({ productId: product._id, ownerId: req.userId }),
-      ConditionHistory.deleteMany({ productId: product._id, ownerId: req.userId }),
-      DecisionRecord.deleteMany({ productId: product._id, ownerId: req.userId }),
-      Product.deleteOne({ _id: product._id, ownerId: req.userId }),
-    ]);
+    const transaction = await runMongoTransaction(async (session) => {
+      await Repair.deleteMany(
+        { productId: product._id, ownerId: req.userId },
+        { session }
+      );
+      await ConditionHistory.deleteMany(
+        { productId: product._id, ownerId: req.userId },
+        { session }
+      );
+      await DecisionRecord.deleteMany(
+        { productId: product._id, ownerId: req.userId },
+        { session }
+      );
+      await Product.deleteOne(
+        { _id: product._id, ownerId: req.userId },
+        { session }
+      );
+    });
+    if (!transaction.supported) {
+      return res.status(503).json({
+        success: false,
+        message: 'Product deletion requires MongoDB transaction support.',
+        errors: [],
+      });
+    }
 
     return res.status(200).json({
       success: true,

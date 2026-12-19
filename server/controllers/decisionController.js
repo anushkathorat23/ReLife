@@ -3,6 +3,7 @@ const Product = require('../models/Product');
 const Repair = require('../models/Repair');
 const DecisionRecord = require('../models/DecisionRecord');
 const { evaluateRepairVsReplace } = require('../utils/decisionRules');
+const { getRequestBody } = require('../utils/validators');
 
 function parseNumericInput(value) {
   if (typeof value === 'boolean') return NaN;
@@ -34,20 +35,11 @@ async function findOwnedProductOrFail(productId, userId, res) {
     return null;
   }
 
-  const product = await Product.findById(productId);
+  const product = await Product.findOne({ _id: productId, ownerId: userId });
   if (!product) {
     res.status(404).json({
       success: false,
       message: 'Product not found.',
-      errors: [],
-    });
-    return null;
-  }
-
-  if (product.ownerId.toString() !== userId) {
-    res.status(403).json({
-      success: false,
-      message: 'You do not have permission to access decisions for this product.',
       errors: [],
     });
     return null;
@@ -65,13 +57,22 @@ async function evaluateProductDecision(req, res, next) {
     const product = await findOwnedProductOrFail(req.params.id, req.userId, res);
     if (!product) return undefined;
 
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
     const {
       estimatedRepairCost,
       estimatedReplacementCost,
       remainingLifespan,
       replacementLifespan,
       save = false,
-    } = req.body;
+    } = body;
 
     const errors = [];
 

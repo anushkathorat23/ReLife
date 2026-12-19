@@ -14,8 +14,16 @@ function isNotFutureDate(value) {
   return date.getTime() <= todayEnd.getTime();
 }
 
+function getRequestBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return null;
+  }
+  return body;
+}
+
 module.exports = {
   EMAIL_REGEX,
   isValidEmail,
   isNotFutureDate,
+  getRequestBody,
 };
