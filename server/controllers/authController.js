@@ -2,16 +2,18 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Product = require('../models/Product');
-const { isValidEmail } = require('../utils/validators');
+const { getRequestBody, isValidEmail } = require('../utils/validators');
 
 const BCRYPT_SALT_ROUNDS = 10;
 const JWT_EXPIRES_IN = '7d';
 
-function signToken(userId) {
+function signToken(userId, tokenVersion = 0) {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured on the server.');
   }
-  return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign({ userId, tokenVersion }, process.env.JWT_SECRET, {
+    expiresIn: JWT_EXPIRES_IN,
+  });
 }
 
 function formatUserResponse(user) {
@@ -29,10 +31,19 @@ function formatUserResponse(user) {
  */
 async function register(req, res, next) {
   try {
-    const rawName = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
+    const rawName = typeof body.name === 'string' ? body.name.trim() : '';
     const rawEmail =
-      typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const rawPassword = typeof req.body.password === 'string' ? req.body.password : '';
+      typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const rawPassword = typeof body.password === 'string' ? body.password : '';
 
     const errors = [];
     if (rawName.length < 2 || rawName.length > 60) {
@@ -69,7 +80,7 @@ async function register(req, res, next) {
       password: hashedPassword,
     });
 
-    const token = signToken(user._id.toString());
+    const token = signToken(user._id.toString(), user.tokenVersion);
 
     return res.status(201).json({
       success: true,
@@ -87,9 +98,18 @@ async function register(req, res, next) {
  */
 async function login(req, res, next) {
   try {
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
     const rawEmail =
-      typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    const rawPassword = typeof req.body.password === 'string' ? req.body.password : '';
+      typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const rawPassword = typeof body.password === 'string' ? body.password : '';
 
     if (!isValidEmail(rawEmail) || rawPassword.length < 8) {
       return res.status(401).json({
@@ -99,7 +119,7 @@ async function login(req, res, next) {
       });
     }
 
-    const user = await User.findOne({ email: rawEmail }).select('+password');
+    const user = await User.findOne({ email: rawEmail }).select('+password +tokenVersion');
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -117,7 +137,7 @@ async function login(req, res, next) {
       });
     }
 
-    const token = signToken(user._id.toString());
+    const token = signToken(user._id.toString(), user.tokenVersion);
 
     return res.status(200).json({
       success: true,
@@ -154,8 +174,28 @@ async function getProfile(req, res, next) {
  */
 async function updateProfile(req, res, next) {
   try {
-    const { name, currentPassword, newPassword } = req.body;
-    const user = await User.findById(req.userId).select('+password');
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
+    const allowedFields = ['name', 'currentPassword', 'newPassword'];
+    const hasUnknownFields = Object.keys(body).some((key) => !allowedFields.includes(key));
+    if (hasUnknownFields || !allowedFields.some((key) => Object.hasOwn(body, key))) {
+      return res.status(400).json({
+        success: false,
+        message: 'Provide a name or password fields to update.',
+        errors: ['No valid profile fields were provided.'],
+      });
+    }
+
+    const { name, currentPassword, newPassword } = body;
+    const user = await User.findById(req.userId).select('+password +tokenVersion');
+    let passwordChanged = false;
 
     if (!user) {
       return res.status(404).json({
@@ -203,6 +243,8 @@ async function updateProfile(req, res, next) {
       }
 
       user.password = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
+      passwordChanged = true;
     }
 
     await user.save();
@@ -210,6 +252,9 @@ async function updateProfile(req, res, next) {
 
     return res.status(200).json({
       success: true,
+      ...(passwordChanged
+        ? { token: signToken(user._id.toString(), user.tokenVersion) }
+        : {}),
       user: {
         ...formatUserResponse(user),
         productCount,

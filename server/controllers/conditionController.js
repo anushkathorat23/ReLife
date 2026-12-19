@@ -2,6 +2,8 @@ const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const ConditionHistory = require('../models/ConditionHistory');
 const { PRODUCT_CONDITIONS } = require('../utils/constants');
+const { getRequestBody, isNotFutureDate } = require('../utils/validators');
+const { runMongoTransaction } = require('../utils/transactions');
 
 function parseOptionalDate(value) {
   if (value === null || value === undefined || value === '') {
@@ -37,20 +39,11 @@ async function findOwnedProductOrFail(productId, userId, res) {
     return null;
   }
 
-  const product = await Product.findById(productId);
+  const product = await Product.findOne({ _id: productId, ownerId: userId });
   if (!product) {
     res.status(404).json({
       success: false,
       message: 'Product not found.',
-      errors: [],
-    });
-    return null;
-  }
-
-  if (product.ownerId.toString() !== userId) {
-    res.status(403).json({
-      success: false,
-      message: 'You do not have permission to access condition history for this product.',
       errors: [],
     });
     return null;
@@ -96,10 +89,19 @@ async function addConditionUpdate(req, res, next) {
     const product = await findOwnedProductOrFail(req.params.id, req.userId, res);
     if (!product) return undefined;
 
+    const body = getRequestBody(req.body);
+    if (!body) {
+      return res.status(400).json({
+        success: false,
+        message: 'A JSON object is required.',
+        errors: ['Request body must be a JSON object.'],
+      });
+    }
+
     const condition =
-      typeof req.body.condition === 'string' ? req.body.condition.trim() : '';
+      typeof body.condition === 'string' ? body.condition.trim() : '';
     const rawDate =
-      req.body.updateDate !== undefined ? req.body.updateDate : req.body.updatedDate;
+      body.updateDate !== undefined ? body.updateDate : body.updatedDate;
     const parsedDate = parseOptionalDate(rawDate);
 
     const errors = [];
@@ -110,11 +112,14 @@ async function addConditionUpdate(req, res, next) {
       errors.push('Please provide a valid update date.');
     }
     if (
-      req.body.notes !== undefined &&
-      req.body.notes !== null &&
-      typeof req.body.notes !== 'string'
+      body.notes !== undefined &&
+      body.notes !== null &&
+      typeof body.notes !== 'string'
     ) {
       errors.push('Notes must be text.');
+    }
+    if (parsedDate && !isNotFutureDate(parsedDate)) {
+      errors.push('Condition update date cannot be in the future.');
     }
 
     if (errors.length > 0) {
@@ -125,23 +130,48 @@ async function addConditionUpdate(req, res, next) {
       });
     }
 
-    const notes = typeof req.body.notes === 'string' ? req.body.notes.trim() : '';
-
-    const entry = await ConditionHistory.create({
-      ownerId: req.userId,
-      productId: product._id,
-      condition,
-      updatedDate: parsedDate,
-      notes,
+    const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+    let entry;
+    const transaction = await runMongoTransaction(async (session) => {
+      const created = await ConditionHistory.create(
+        [{
+          ownerId: req.userId,
+          productId: product._id,
+          condition,
+          updatedDate: parsedDate,
+          notes,
+        }],
+        { session }
+      );
+      entry = created[0];
+      const update = await Product.updateOne(
+        {
+          _id: product._id,
+          ownerId: req.userId,
+          condition: product.condition,
+        },
+        { $set: { condition } },
+        { session, runValidators: true }
+      );
+      if (update.matchedCount !== 1) {
+        const err = new Error('Product condition changed concurrently. Please retry.');
+        err.statusCode = 409;
+        throw err;
+      }
     });
 
-    product.condition = condition;
-    await product.save();
+    if (!transaction.supported) {
+      return res.status(503).json({
+        success: false,
+        message: 'Condition updates require MongoDB transaction support.',
+        errors: [],
+      });
+    }
 
     return res.status(201).json({
       success: true,
       entry: formatConditionEntry(entry),
-      condition: product.condition,
+      condition,
     });
   } catch (err) {
     return next(err);

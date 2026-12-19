@@ -82,6 +82,9 @@ export function AuthProvider({ children }) {
       currentPassword,
       newPassword
     });
+    if (data?.token) {
+      setToken(data.token);
+    }
     if (data?.user) {
       setUser(data.user);
     }
