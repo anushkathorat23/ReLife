@@ -3,6 +3,22 @@ import { api, clearToken, getToken, setToken } from '../services/api';
 
 const AuthContext = createContext(null);
 
+function validateAuthResponse(data, action) {
+  if (
+    !data ||
+    typeof data.token !== 'string' ||
+    !data.token.trim() ||
+    !data.user ||
+    typeof data.user !== 'object' ||
+    Array.isArray(data.user)
+  ) {
+    throw new Error(
+      `${action} failed because the server returned an invalid session response. Please check the backend API configuration and try again.`
+    );
+  }
+  return data;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(() => Boolean(getToken()));
@@ -43,14 +59,20 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function login({ email, password }) {
-    const data = await api.post('/auth/login', { email, password });
+    const data = validateAuthResponse(
+      await api.post('/auth/login', { email, password }),
+      'Login'
+    );
     setToken(data.token);
     setUser(data.user);
     return data.user;
   }
 
   async function register({ name, email, password }) {
-    const data = await api.post('/auth/register', { name, email, password });
+    const data = validateAuthResponse(
+      await api.post('/auth/register', { name, email, password }),
+      'Registration'
+    );
     setToken(data.token);
     setUser(data.user);
     return data.user;
