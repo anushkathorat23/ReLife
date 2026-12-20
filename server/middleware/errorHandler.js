@@ -1,3 +1,4 @@
+
 /**
  * Central Express error handler returning the standard PRD API error format:
  * { success: false, message: "...", errors: [...] }
@@ -40,14 +41,18 @@ function errorHandler(err, req, res, next) {
     errors = [];
   }
 
+  // Oversized request body
   if (err.type === 'entity.too.large') {
     statusCode = 413;
     message = 'Request body is too large';
     errors = [];
   }
 
+  // Do not expose unexpected internal server errors to clients
   if (statusCode >= 500) {
     console.error('Server Error:', err);
+    message = 'Internal server error. Please try again later.';
+    errors = [];
   }
 
   return res.status(statusCode).json({

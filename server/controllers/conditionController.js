@@ -1,3 +1,4 @@
+
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const ConditionHistory = require('../models/ConditionHistory');
@@ -82,7 +83,8 @@ async function getConditionHistory(req, res, next) {
 
 /**
  * POST /api/products/:id/condition-history (Private)
- * Inserts a new ConditionHistory entry and updates Product.condition.
+ * Inserts a condition history entry and updates Product.condition
+ * only when the new entry is the latest chronologically.
  */
 async function addConditionUpdate(req, res, next) {
   try {
@@ -132,29 +134,50 @@ async function addConditionUpdate(req, res, next) {
 
     const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
     let entry;
+
     const transaction = await runMongoTransaction(async (session) => {
       const created = await ConditionHistory.create(
-        [{
-          ownerId: req.userId,
-          productId: product._id,
-          condition,
-          updatedDate: parsedDate,
-          notes,
-        }],
+        [
+          {
+            ownerId: req.userId,
+            productId: product._id,
+            condition,
+            updatedDate: parsedDate,
+            notes,
+          },
+        ],
         { session }
       );
+
       entry = created[0];
+
+      // Find the latest condition history entry inside the transaction.
+      const latestEntry = await ConditionHistory.findOne({
+        ownerId: req.userId,
+        productId: product._id,
+      })
+        .sort({ updatedDate: -1, createdAt: -1 })
+        .session(session);
+
+      // Update the product condition to match the latest history entry.
+      const latestCondition = latestEntry
+        ? latestEntry.condition
+        : condition;
+
       const update = await Product.updateOne(
         {
           _id: product._id,
           ownerId: req.userId,
           condition: product.condition,
         },
-        { $set: { condition } },
+        { $set: { condition: latestCondition } },
         { session, runValidators: true }
       );
+
       if (update.matchedCount !== 1) {
-        const err = new Error('Product condition changed concurrently. Please retry.');
+        const err = new Error(
+          'Product condition changed concurrently. Please retry.'
+        );
         err.statusCode = 409;
         throw err;
       }
