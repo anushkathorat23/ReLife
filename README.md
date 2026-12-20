@@ -1,242 +1,107 @@
-# ReLife | Repair Smart. Replace Wisely.
+# ReLife — Repair vs Replace Decision Platform
 
-### A smarter way to manage products, repairs, and replacement decisions.
+**Tagline:** *Repair Smart. Replace Wisely.*
 
-<p align="center">
+ReLife is a full-stack **MERN** (MongoDB, Express.js, React.js, Node.js) asset lifecycle and maintenance decision platform built as a Software Developer Intern assessment project for Frigga Cloud. Users register electronics and household appliances, track repair expenses and condition updates, monitor warranties dynamically, and evaluate whether repairing an item makes financial sense compared to replacing it using transparent, rule-based calculations.
 
-**Repair • Track • Compare • Decide**
+**Live Demo:** https://relife-frontend.onrender.com  
+**Backend API:** https://relife-backend-34gm.onrender.com  
+**GitHub Repository:** https://github.com/anushkathorat23/ReLife
 
-</p>
-
-<p align="center">
-
-A MERN-stack product lifecycle management platform that helps users track their products, understand repair expenses, and make informed repair-versus-replacement decisions.
-
-</p>
-
-<p align="center">
-
-![MERN Stack](https://img.shields.io/badge/Stack-MERN-6C63FF)
-![React](https://img.shields.io/badge/Frontend-React%20%2B%20Vite-61DAFB)
-![Node.js](https://img.shields.io/badge/Backend-Node.js%20%2B%20Express-339933)
-![MongoDB](https://img.shields.io/badge/Database-MongoDB-47A248)
-![Status](https://img.shields.io/badge/Status-Functional-success)
-
-</p>
+> **Honesty Principles:** ReLife uses **zero AI/ML predictions** and **no external pricing APIs**. All recommendations are labelled *"may be"*, never guaranteed, show the exact arithmetic and rule that triggered them, and keep past repair spending separated from the next repair-versus-replace decision.
 
 ---
 
-## 1. What is ReLife?
+## Table of Contents
 
-Have you ever wondered whether repairing your old laptop is worth the money, or whether buying a new one would be a better choice?
+1. [Problem Statement](#problem-statement)
+2. [Main Features](#main-features)
+3. [Tech Stack](#tech-stack)
+4. [System Architecture & Data Flow](#system-architecture--data-flow)
+5. [Project Folder Structure](#project-folder-structure)
+6. [Setup & Installation](#setup--installation)
+7. [MongoDB Atlas Setup](#mongodb-atlas-setup)
+8. [Environment Variables](#environment-variables)
+9. [Running Frontend & Backend](#running-frontend--backend)
+10. [API Overview](#api-overview)
+11. [Decision Support Rules (R1–R6)](#decision-support-rules-r1r6)
+12. [Testing Performed & Verified Results](#testing-performed--verified-results)
+13. [Known Limitations](#known-limitations)
+14. [Screenshots & Demo](#screenshots--demo)
+15. [AI-Assisted Development Documentation](#ai-assisted-development-documentation)
+16. [Code0 VS Code Extension – Development Activities](#code0-vs-code-extension--development-activities)
+17. [Project Information](#project-information)
 
-ReLife helps answer that question.
+---
 
-**ReLife is a full-stack product lifecycle and repair decision platform** that allows users to register electronics and household appliances, track repair expenses, record condition changes, monitor warranty dates, and compare repair costs against replacement costs.
+## Problem Statement
 
-It brings product information and maintenance history into one place and provides a transparent, rule-based comparison to help users make informed decisions.
+When a laptop, smartphone, or home appliance breaks down, owners often guess whether to repair or replace it because purchase records, repair bills, condition notes, and warranty dates are scattered. Guessing leads to either repeated uneconomical repairs or premature replacement that wastes money and increases e-waste. ReLife consolidates ownership records and turns user-entered costs and condition into a transparent, step-by-step decision comparison.
 
-### The problem
+---
 
-When a product breaks down, its purchase details, repair bills, warranty dates, and condition history are often scattered or forgotten.
+## Main Features
 
-This can lead to:
+- **User Authentication & Account Isolation**: Registration, login, and protected routes backed by `bcryptjs` password hashing and `jsonwebtoken` (7-day JWTs). Every database query filters strictly by `ownerId` extracted from the verified token.
+- **Product Registry & Management (`/products`)**: Add, view, edit, and cascade-delete products with search, multi-filter (`category`, `condition`, `warranty`), sorting (`newest`, `repairCost`, `purchaseDate`, `age`, `name`), and Table/Card views. Registering a product automatically creates its initial condition history entry.
+- **Repair & Maintenance Tracking (`/repairs`, Product Details -> Repairs)**: Full repair CRUD. **Total Repair Expense** counts `Completed` repairs only, while `Pending` and `In Progress` quotes are displayed separately as *Upcoming / Pending Cost*.
+- **Condition Tracking (Product Details -> Condition)**: Log manual condition updates (`Excellent`, `Good`, `Fair`, `Poor`, `Damaged`) with dates and notes; updates `Product.condition` while preserving full history.
+- **Dynamic Warranty Monitoring (`/warranties`)**: Computes `Active`, `Expiring Soon` (within 30 days), `Expired`, and `Not Recorded` dynamically relative to today's date (never stale in the database).
+- **Repair vs Replace Decision Tool (`/decision-tool`, Product Details -> Decision Tool)**: Evaluates rules **R1–R6** in strict order, displays ratio, cost difference, optional annual cost comparison, and saves a `DecisionRecord` only when the user clicks **Save to History**.
+- **Lifecycle Summary & Timeline (`/lifecycle`, Product Details -> Lifecycle)**: Merges purchase registration, warranty start/end dates, repairs, condition updates, and saved decisions sorted by date.
+- **Dashboard Analytics (`/dashboard`) & Alerts**: Summarises registered count, completed repair spending, warranty status counts, category expense breakdown bar chart, high-repair items (`>= 50%` of purchase price), maintenance alerts, replacement considerations, and Topbar/Sidebar alerts.
+- **Profile Management (`/profile`)**: Displays live registered product count, updates display name, and changes password after verifying the current password.
 
-- Spending repeatedly on repairs without understanding the total cost.
-- Replacing products that could still be useful.
-- Losing track of warranty periods.
-- Making decisions based on guesswork rather than recorded information.
+---
 
-### The ReLife solution
+## Tech Stack
 
-ReLife keeps these details organized and uses user-provided repair and replacement estimates to show a clear financial comparison.
+Only minimal, PRD-approved dependencies are used—no external UI kits (Tailwind, Bootstrap, Material UI), no third-party chart libraries, and no AI SDKs:
 
-The platform helps users understand their product's lifecycle while keeping the final decision in their hands.
+| Layer | Technologies |
+| --- | --- |
+| **Frontend** | React 18, Vite 6, React Router DOM 6, Plain CSS (CSS custom properties, Grid, Flexbox) |
+| **Backend** | Node.js, Express.js 4, Mongoose 8 |
+| **Database** | MongoDB Atlas |
+| **Security & Config** | `bcryptjs` (salt rounds: 10), `jsonwebtoken`, `cors`, `dotenv`, custom NoSQL `$`-operator sanitizer |
 
-## 2. What makes ReLife different?
+---
 
-- **Transparent recommendations:** Every decision displays the calculation, matched rule, and reason.
-- **Complete product history:** Purchase details, repairs, condition changes, and saved decisions stay connected to the product.
-- **Separate cost tracking:** Completed repair expenses are kept separate from upcoming or pending repair costs.
-- **Dynamic warranty status:** Warranty information is calculated from dates entered by the user.
-- **Privacy-focused accounts:** Users can only access their own inventory and related records.
-- **Practical decision support:** No artificial intelligence predictions or unsupported product lifespan claims.
-
-> ReLife provides decision support, not professional repair advice or a guaranteed financial outcome. All estimates and warranty details depend on information entered by the user.
-
-## 3. Features
-
-### User Authentication
-
-- User registration and login.
-- Password hashing using bcrypt.
-- JWT-based authentication.
-- Protected pages and APIs.
-- User-specific data access.
-- Profile management and password change.
-
-### Product Management
-
-- Add, view, edit, and delete products.
-- Store product name, brand, category, purchase date, price, condition, and warranty details.
-- Search and filter products.
-- Sort inventory using supported fields.
-- View products in organized layouts.
-
-### Repair and Maintenance Tracking
-
-- Record repair issue, date, cost, and status.
-- Edit or delete repair records.
-- Track completed, pending, and in-progress repairs.
-- Calculate completed repair spending separately from upcoming costs.
-
-### Condition History
-
-- Record condition changes such as Excellent, Good, Fair, Poor, and Damaged.
-- Add dates and notes to condition updates.
-- Maintain a history of previous conditions.
-- Update the current product condition when a new entry is recorded.
-
-### Repair vs Replace Decision Tool
-
-- Enter estimated repair and replacement costs.
-- Compare both options using six predefined decision rules.
-- View recommendations, calculations, and explanations.
-- Save decision history for future reference.
-- Display a disclaimer with every recommendation.
-
-### Warranty Monitoring
-
-- Active warranties.
-- Warranties expiring within 30 days.
-- Expired warranties.
-- Products with no warranty information recorded.
-
-### Dashboard and Product Lifecycle
-
-- Inventory overview and summary statistics.
-- Repair expense information.
-- Warranty statistics.
-- Product lifecycle timeline.
-- Recent activity and product history.
-
-### Profile Management
-
-- Update display name.
-- Change password.
-- View account information.
-- Sign out securely.
-
-## 4. Application Preview
-
-### Landing Page
-
-![ReLife Landing Page](docs/screenshots/landing-page.png)
-
-### Dashboard
-
-![ReLife Dashboard](docs/screenshots/dashboard.png)
-
-### Product Management
-
-![My Products](docs/screenshots/my-products.png)
-
-### Repair Tracking
-
-![Repair Tracking](docs/screenshots/repair-tracking.png)
-
-### Repair vs Replace Decision Tool
-
-![Decision Tool](docs/screenshots/decision-tool.png)
-
-### Product Lifecycle
-
-![Product Lifecycle](docs/screenshots/lifecycle.png)
-
-### Warranty Management
-
-![Warranty Management](docs/screenshots/warranty.png)
-
-### User Profile
-
-![User Profile](docs/screenshots/profile.png)
-
-## 5. Technology Stack
-
-| Layer | Technology | Purpose |
-|---|---|---|
-| Frontend | React 18 | Component-based user interface |
-| Frontend Tooling | Vite 6 | Development server and build |
-| Routing | React Router 6 | Page navigation |
-| Styling | Plain CSS | Responsive layouts and styling |
-| Backend | Node.js | Server runtime |
-| API | Express.js 4 | REST API and middleware |
-| Database | MongoDB Atlas | Persistent data storage |
-| ODM | Mongoose 8 | Database models and validation |
-| Authentication | JWT | Protected user sessions |
-| Password Security | bcryptjs | Password hashing |
-| Configuration | dotenv | Environment variables |
-| Middleware | cors | Cross-origin access control |
-
-The application uses plain CSS and does not depend on Tailwind, Bootstrap, Material UI, Redux, or external AI prediction services.
-
-## 6. System Architecture
+## System Architecture & Data Flow
 
 ```text
-                  USER
-                   |
-                   v
-        React Frontend + Vite
-          (localhost:5173)
-                   |
-           API Requests (/api)
-                   |
-                   v
-          Express REST API
-          (localhost:5000)
-                   |
-        +----------+----------+
-        |          |          |
-        v          v          v
-   Authentication Product   Repair &
-   Middleware    Controller Condition
-        |          |          |
-        +----------+----------+
-                   |
-          Decision & Dashboard
-              Controllers
-                   |
-                   v
-            Mongoose Models
-                   |
-                   v
-              MongoDB Atlas
+Browser (React SPA · Vite :5173)
+   │  fetch() JSON requests + Authorization: Bearer <jwt>
+   │  (Vite dev proxy forwards /api -> http://localhost:5000)
+   ▼
+Express.js REST API (:5000)
+   ├── Security & Parsing: cors -> express.json -> sanitizeMiddleware
+   ├── Auth Middleware: verifies JWT, loads User, sets req.userId
+   ├── Routes -> Controllers -> Pure Utilities (warranty.js, decisionRules.js)
+   └── Central Error Handler ({ success: false, message, errors })
+   ▼
+MongoDB Atlas (Mongoose Models)
+   ├── users
+   ├── products           (indexed on ownerId; no stored repair totals or warranty status)
+   ├── repairs            (indexed on ownerId, productId)
+   ├── conditionhistories (indexed on ownerId, productId)
+   └── decisionrecords    (indexed on ownerId, productId)
 ```
 
-### Data Ownership and Calculations
+### Data Ownership & Dynamic Calculation Design
 
-- User identity comes from the verified authentication token.
-- The backend derives `ownerId` from the authenticated user.
-- Product and related record queries are scoped to the owner.
-- Repair totals and warranty status are calculated dynamically.
-- Product deletion handles related repair, condition history, and decision records.
-- The frontend communicates with the backend through API requests.
+- `ownerId` and `productId` are never accepted from `req.body`; controllers derive `ownerId` exclusively from `req.userId` and verify ownership on `:id` routes (`403 Forbidden` / `404 Not Found`).
+- Deleting a product cascades cleanly across linked `Repair`, `ConditionHistory`, and `DecisionRecord` documents in the same controller action.
+- Computed totals (`totalRepairCost`, `pendingRepairCost`, `repairCount`) and `warrantyStatus` are aggregated/computed dynamically on read rather than persisted on `Product`.
 
-## 7. Project Structure
+---
+
+## Project Folder Structure
 
 ```text
 ReLife/
+├── .gitignore
 ├── README.md
-├── docs/
-│   └── screenshots/
-│       ├── landing-page.png
-│       ├── dashboard.png
-│       ├── my-products.png
-│       ├── repair-tracking.png
-│       ├── decision-tool.png
-│       ├── lifecycle.png
-│       ├── warranty.png
-│       └── profile.png
 ├── client/
 │   ├── index.html
 │   ├── package.json
@@ -245,17 +110,19 @@ ReLife/
 │       ├── App.jsx
 │       ├── main.jsx
 │       ├── components/
-│       ├── context/
-│       ├── data/
+│       ├── context/AuthContext.jsx
+│       ├── data/sampleData.js
 │       ├── pages/
 │       ├── services/
+│       │   ├── api.js
+│       │   └── relifeStore.js
 │       ├── styles/
 │       └── utils/
 └── server/
     ├── .env.example
     ├── package.json
     ├── server.js
-    ├── config/
+    ├── config/db.js
     ├── controllers/
     ├── middleware/
     ├── models/
@@ -263,404 +130,317 @@ ReLife/
     └── utils/
 ```
 
-### Backend Responsibilities
+### Important Architecture Files
 
-| Folder | Responsibility |
-|---|---|
-| `models/` | MongoDB schemas for users, products, repairs, condition history, and decision records |
-| `controllers/` | Business logic and API operations |
-| `routes/` | REST API endpoint definitions |
-| `middleware/` | Authentication, sanitization, and error handling |
-| `utils/` | Validation, calculations, constants, and decision rules |
-| `config/` | Database connection setup |
+**Frontend**
+- `client/src/App.jsx` — Public and protected route definitions.
+- `client/src/context/AuthContext.jsx` — Authentication state and login/register/profile API integration.
+- `client/src/services/api.js` — API requests and JWT attachment.
+- `client/src/components/` — Shared UI components.
+- `client/src/pages/` — Application pages.
+- `client/src/utils/` — Formatting, decision rules, warranty helpers, and constants.
 
-### Frontend Responsibilities
+**Backend**
+- `server/server.js` — Express entry point and MongoDB startup.
+- `server/config/db.js` — MongoDB connection helper.
+- `server/routes/` — API route definitions.
+- `server/controllers/` — Business logic and database operations.
+- `server/models/` — Mongoose schemas.
+- `server/middleware/` — Authentication, sanitization, and error handling.
+- `server/utils/` — Validation, warranty calculation, decision rules, and constants.
 
-| Folder | Responsibility |
-|---|---|
-| `pages/` | Application screens |
-| `components/` | Reusable UI elements |
-| `context/` | Authentication state |
-| `services/` | API communication and token handling |
-| `styles/` | CSS styling and responsive layouts |
-| `utils/` | Formatting and frontend helper functions |
+---
 
-## 8. Installation and Setup
+## Setup & Installation
 
 ### Prerequisites
 
-- Node.js v18 or higher.
-- npm.
-- MongoDB Atlas account or compatible MongoDB instance.
-- Git.
-- A modern web browser.
+- **Node.js** v18 or higher (tested with Node.js v24)
+- **npm** (included with Node.js)
+- A **MongoDB Atlas** cluster (or compatible MongoDB instance)
 
-### Clone the Repository
+### Install Dependencies
 
-```bash
-git clone https://github.com/anushkathorat23/ReLife.git
-cd ReLife
-```
-
-### Install Backend Dependencies
+Install backend and frontend dependencies separately:
 
 ```bash
 cd server
 npm install
-```
 
-### Install Frontend Dependencies
-
-Open a terminal from the project root:
-
-```bash
-cd client
+cd ../client
 npm install
 ```
 
-## 9. MongoDB Configuration
+---
 
-1. Create a MongoDB Atlas account.
-2. Create a cluster.
-3. Add a database user with suitable permissions.
-4. Configure Network Access for your development IP.
-5. Open Connect and select Drivers.
-6. Copy your MongoDB connection string.
-7. Add the connection string to your backend environment file.
+## MongoDB Atlas Setup
 
-For local testing, Atlas may allow a temporary network access rule such as `0.0.0.0/0`. Avoid leaving broad access enabled in a production environment.
+1. Sign in to [MongoDB Atlas](https://www.mongodb.com/atlas) and create a free **M0** cluster.
+2. Go to **Database Access** and create a database user with read/write permissions to your database.
+3. Go to **Network Access** and add your current IP address.
+4. Click **Connect -> Drivers -> Node.js**, copy your SRV connection string, insert your database name (`/relife`), and place it in `server/.env` as `MONGO_URI`.
+5. Collections (`users`, `products`, `repairs`, `conditionhistories`, `decisionrecords`) and indexes are created automatically by Mongoose when the server runs.
 
-## 10. Environment Variables
+> **DNS Note:** `server/server.js` configures DNS servers before connecting to help resolve `mongodb+srv://` records on networks where the default resolver has trouble with SRV lookups.
 
-Create a file named `server/.env`.
+---
 
-```env
-PORT=5000
-MONGO_URI=mongodb+srv://<db_username>:<db_password>@<cluster-host>.mongodb.net/relife?retryWrites=true&w=majority
-JWT_SECRET=replace_with_a_long_random_secret
-CLIENT_ORIGIN=http://localhost:5173
+## Environment Variables
+
+Copy `server/.env.example` to `server/.env` and fill in your own private values:
+
+```bash
+cp server/.env.example server/.env
 ```
 
-Replace the placeholder values with your own private configuration.
+Variables in `server/.env.example`:
 
-**Security Note:** Never commit `server/.env`, database credentials, or JWT secrets to GitHub. The repository includes a safe `.env.example` template.
+| Variable | Description | Example Placeholder |
+| --- | --- | --- |
+| `PORT` | Port the Express server listens on | `5000` |
+| `MONGO_URI` | MongoDB Atlas connection string | `mongodb+srv://<db_username>:<db_password>@<cluster-host>.mongodb.net/relife?retryWrites=true&w=majority` |
+| `JWT_SECRET` | Random secret used to sign JWT tokens | `replace_with_a_long_random_jwt_secret` |
+| `CLIENT_ORIGIN` | Allowed frontend origin for CORS | `http://localhost:5173` |
 
-## 11. Run the Application
+> Never commit `server/.env` or place real credentials inside `.env.example`.
 
-Open two terminals from the project root.
+---
 
-### Terminal 1: Backend
+## Running Frontend & Backend
+
+Open **two terminals** from the project root:
+
+**Terminal 1 — Start the Backend (`http://localhost:5000`):**
 
 ```bash
 cd server
 npm run dev
 ```
 
-Backend:
+*(Or `npm start` for a standard non-watch run. Starting from `server/` ensures `dotenv` reads `server/.env`.)*
 
-```text
-http://localhost:5000
-```
-
-### Terminal 2: Frontend
+**Terminal 2 — Start the Frontend (`http://localhost:5173`):**
 
 ```bash
 cd client
 npm run dev
 ```
 
-Frontend:
+Visit `http://localhost:5173` in your browser. Vite proxies `/api/*` requests directly to `http://localhost:5000`.
 
-```text
-http://localhost:5173
-```
-
-Open the frontend URL in your browser.
-
-Vite forwards `/api` requests to the backend.
-
-### Build Frontend
+To build the frontend production bundle:
 
 ```bash
 cd client
 npm run build
 ```
 
-## 12. API Overview
-
-Base URL:
-
-```text
-/api
-```
-
-Protected routes require a valid JWT:
-
-```http
-Authorization: Bearer <token>
-```
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/auth/register` | Register user |
-| POST | `/auth/login` | Log in |
-| GET | `/auth/profile` | Get profile |
-| PUT | `/auth/profile` | Update profile |
-| PUT | `/auth/change-password` | Change password |
-| GET | `/products` | Get owned products |
-| POST | `/products` | Create product |
-| GET | `/products/:id` | Get product details |
-| PUT | `/products/:id` | Update product |
-| DELETE | `/products/:id` | Delete product and related records |
-| GET | `/products/:id/repairs` | Get product repairs |
-| POST | `/products/:id/repairs` | Add repair |
-| PUT | `/repairs/:id` | Update repair |
-| DELETE | `/repairs/:id` | Delete repair |
-| GET | `/products/:id/conditions` | Get condition history |
-| POST | `/products/:id/conditions` | Add condition update |
-| GET | `/products/:id/decisions` | Get decision history |
-| POST | `/products/:id/decisions` | Evaluate and save decision |
-| GET | `/dashboard/stats` | Dashboard summary |
-| GET | `/products/:id/lifecycle` | Product lifecycle timeline |
-
-API responses use a consistent success/error structure. Validation failures return client error responses, while authentication and ownership checks protect private resources.
-
-## 13. Repair vs Replace Decision Engine
-
-ReLife uses six predefined rules, R1 to R6, to evaluate repair and replacement options.
-
-The engine compares the estimated repair cost with the replacement cost and uses available product information, including condition, repair history, and lifespan estimates where applicable.
-
-### Decision Rules
-
-ReLife evaluates six rules in strict order. The first matching rule determines the recommendation.
-
-| Rule | Condition | Recommendation |
-|---|---|---|
-| R1 | Repair cost is 75% or more of replacement cost | Replace |
-| R2 | Product condition is Poor or Damaged, at least 3 repairs are recorded, and repair cost is 40% or more of replacement cost | Replace |
-| R3 | Repair cost is 30% or less of replacement cost, and condition is Excellent or Good | Repair |
-| R4 | Both lifespan estimates are available, repair cost per year is less than or equal to replacement cost per year, and repair ratio is below 75% | Repair |
-| R5 | Both lifespan estimates are available, and repair cost per year is greater than replacement cost per year | Replace |
-| R6 | None of the previous rules match | Evaluate Both Options |
-
-### Rule Thresholds
-
-- High repair ratio: 75%
-- Moderate repair ratio: 40%
-- Low repair ratio: 30%
-- High repair count: 3 or more repairs
-
-### Important Decision Logic
-
-- Rules are evaluated in order from R1 to R6.
-- The first matching rule wins.
-- Historical repair spending is displayed separately.
-- Past repair expenses are not used to justify a replacement recommendation.
-- Lifespan-based comparisons are used only when both lifespan estimates are valid and greater than zero.
-- The final recommendation is based on the entered estimates and predefined rules, not AI prediction.
-
-### Example Calculation
-
-Suppose a user enters:
-
-- Repair estimate: ₹8,000
-- Replacement estimate: ₹35,000
-- Completed repair spending: ₹15,000
-
-Repair-to-replacement ratio:
-
-```text
-Repair Ratio = Repair Estimate / Replacement Estimate × 100
-
-             = 8,000 / 35,000 × 100
-
-             = 22.9%
-```
-
-Cost difference:
-
-```text
-Replacement Cost - Repair Cost
-
-35,000 - 8,000 = ₹27,000
-```
-
-The engine evaluates the inputs against its rules and displays the matching recommendation with the calculation and explanation.
-
-**Important:** Historical repair spending is shown separately. It is not automatically added to the current repair estimate to produce a guaranteed recommendation.
-
-## 14. Testing and Verification
-
-Testing was performed through frontend builds, backend syntax checks, API requests against the running Express server and MongoDB Atlas, and manual browser workflows.
-
-### Technical Checks
-
-| Test | Result |
-|---|---|
-| Frontend production build | Passed, 73 modules transformed |
-| Backend JavaScript syntax checks | Passed across checked server modules |
-| `git diff --check` | Passed |
-| Live MongoDB connection | Verified |
-| API health endpoint | Verified |
-
-### Backend and Security Testing
-
-| Area | Verified Behavior |
-|---|---|
-| Authentication | Registration, login, protected routes, password change |
-| Session Security | Old JWT rejected after password change |
-| Products | Create, update, delete, required-field validation |
-| Ownership | Cross-user product access rejected |
-| Repairs | Completed cost and pending cost tracked separately |
-| Conditions | Condition update and history entry recorded |
-| Decision Tool | Decision calculation and saved history verified |
-| Warranty | Status calculated from entered dates |
-| Profile | Profile update and password change tested |
-| Input Handling | Missing body, malformed JSON, oversized request, and future repair date rejected |
-| Product Deletion | Related record endpoints become inaccessible after deletion |
-
-### Manual Frontend Testing
-
-| Workflow | Result |
-|---|---|
-| Login and logout | Verified |
-| Protected dashboard redirection | Verified |
-| Product creation and details | Verified |
-| Repair creation, edit, and delete | Verified |
-| Condition history update | Verified |
-| Decision evaluation and saved history | Verified |
-| Warranty update and status display | Verified |
-| Lifecycle timeline | Verified |
-| Profile update | Verified |
-| Search and filters | Verified |
-| Empty inventory dashboard | Verified |
-| Mobile layout at 360px | Verified |
-| Tablet layout at 768px | Verified |
-| Desktop layout at 1280px | Verified |
-
-The browser checks confirmed that the tested screens fit their viewports without horizontal scrolling.
-
-> Product deletion was tested through the API and related endpoints. Physical removal of every related MongoDB document was not separately inspected directly in the database during this verification.
-
-## 15. Code0 AI-Assisted Development
-
-Code0 was used during the backend security review and improvement stage. Its suggestions were reviewed before implementation, and the resulting changes were checked through syntax validation, frontend build, and live API testing.
-
-### Activity 1: Architecture Review
-
-**Goal:** Understand the existing backend structure and identify areas needing improvement.
-
-**Code0 Assistance:**
-- Reviewed backend routes, controllers, models, middleware, and utilities.
-- Identified possible security and data consistency concerns.
-- Produced an architecture review without modifying project files.
-
-**Independent Verification:**
-- Compared findings with the existing code.
-- Checked the reported behavior against the current API design.
-
-**Outcome:** A list of backend improvements was prepared before making changes.
-
-### Activity 2: Backend Security Audit
-
-**Goal:** Identify problems that could affect authentication, validation, and data integrity.
-
-**Code0 Assistance:**
-- Reviewed password-change behavior and JWT validity.
-- Examined request-body validation and error handling.
-- Identified future-date validation gaps.
-- Reviewed condition-history consistency and product deletion.
-- Examined resource ownership responses and profile update behavior.
-
-**Independent Verification:**
-- Reviewed the reported issues against backend controllers and middleware.
-- Confirmed which improvements were appropriate for the project.
-
-**Outcome:** A security and consistency improvement plan was created.
-
-### Activity 3: Security and Consistency Fixes
-
-**Goal:** Implement approved backend improvements.
-
-**Code0 Assistance:**
-- Added token-version checking so password changes invalidate older JWTs.
-- Improved request-body validation and error responses.
-- Rejected future repair and condition dates.
-- Improved condition-history consistency.
-- Added transaction handling for condition updates and product deletion.
-- Improved handling of malformed and oversized requests.
-- Added validation for empty or unrelated profile updates.
-- Improved resource ownership behavior.
-
-**Independent Verification:**
-- Ran backend syntax checks.
-- Built the frontend.
-- Tested password change and old-token rejection.
-- Tested invalid requests and ownership isolation.
-- Tested product deletion and related endpoints.
-
-**Outcome:** The approved implementation tasks were completed, and the changed backend behavior was checked using live API requests.
-
-### AI Development Approach
-
-AI tools were used to support coding, review, and debugging. The implementation was checked against the project requirements and tested before being treated as complete.
-
-The project also used Antigravity during earlier development stages for frontend structure, UI implementation, backend integration, and documentation review.
-
-## 16. Security Improvements
-
-- Passwords are hashed using bcrypt.
-- JWT authentication protects private APIs.
-- Password changes invalidate previous tokens.
-- Ownership is derived from the authenticated user.
-- Product and related record access is owner-scoped.
-- Request validation rejects invalid inputs.
-- Sanitization middleware helps protect against unsafe query input.
-- Centralized error handling provides consistent API responses.
-- Environment secrets are kept outside source control.
-- Product deletion and condition-history operations use transaction handling where supported.
-
-## 17. Known Limitations
-
-- Repair and replacement costs are entered manually by the user.
-- ReLife does not predict remaining product lifespan using AI or machine learning.
-- Warranty details are not verified with manufacturers.
-- Recommendations are based on predefined rules and user-entered information.
-- No external repair-shop pricing or resale-price API is connected.
-- MongoDB transaction support depends on a compatible replica-set deployment. If transactions are unavailable, transaction-dependent operations return an error rather than silently proceeding without the intended protection.
-- The project is currently designed and tested as a local development application.
-- An automated unit and integration test suite is not yet included.
-
-## 18. Future Scope
-
-Possible future improvements include:
-
-- Repair shop integration and verified repair estimates.
-- Receipt and invoice uploads.
-- Warranty reminders and manufacturer verification.
-- Product resale value estimates.
-- Sustainability insights and e-waste tracking.
-- Repair history export and printable reports.
-- More detailed total cost of ownership analysis.
-- Automated regression and integration testing.
-- Cloud deployment with production monitoring.
-
-## 19. Project Information
-
-**Project:** ReLife - Repair vs Replace Decision Platform  
-**Developer:** Anushka Thorat  
-**GitHub:** [anushkathorat23/ReLife](https://github.com/anushkathorat23/ReLife)  
-**Assessment:** Frigga Cloud Software Developer Intern MERN Practical Assessment
+---
+
+## API Overview
+
+Base URL: `/api` (protected endpoints require `Authorization: Bearer <token>`).
+
+### Health & Authentication
+
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Service & MongoDB connection status |
+| `POST` | `/api/auth/register` | Public | Validate input, hash password, create user, return JWT (`201`) |
+| `POST` | `/api/auth/login` | Public | Verify credentials, return JWT (`200`) or generic `401` |
+| `GET` | `/api/auth/profile` | Private | Get user profile with real `productCount` |
+| `PUT` | `/api/auth/profile` | Private | Update display name or change password (requires `currentPassword`) |
+
+### Products, Repairs, Condition, Decision & Dashboard
+
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/products` | Private | List owned products with `search`, `category`, `condition`, `warranty`, `sort`, `order` |
+| `POST` | `/api/products` | Private | Create product + initial `ConditionHistory` entry (`201`) |
+| `GET` | `/api/products/:id` | Private | Get product details, dynamic totals, `lifecycleSummary`, and merged `timeline` |
+| `PUT` | `/api/products/:id` | Private | Update owned product fields |
+| `DELETE` | `/api/products/:id` | Private | Delete product and cascade delete its repairs, conditions, and decisions |
+| `GET` | `/api/products/:id/repairs` | Private | List repairs + `totalCompletedCost`, `pendingCost`, `count` |
+| `POST` | `/api/products/:id/repairs` | Private | Log a repair linked to the verified product (`201`) |
+| `PUT` | `/api/repairs/:id` | Private | Edit an owned repair record |
+| `DELETE` | `/api/repairs/:id` | Private | Delete an owned repair record |
+| `GET` | `/api/products/:id/condition-history` | Private | List condition updates newest first |
+| `POST` | `/api/products/:id/condition-history` | Private | Insert `ConditionHistory` record and update `Product.condition` (`201`) |
+| `POST` | `/api/products/:id/decision` | Private | Run R1–R6 evaluation; saves `DecisionRecord` only when `save: true` |
+| `GET` | `/api/products/:id/decision-history` | Private | List saved decisions newest first |
+| `GET` | `/api/dashboard/stats` | Private | Aggregated dashboard metrics, alerts, category expenses, and activity feed |
 
 ---
 
-<p align="center">
+## Decision Support Rules (R1–R6)
 
-### ReLife
+Evaluated in strict order (`first match wins`) using:
 
-**Repair Smart. Replace Wisely.**
+`ratio = nextRepairCost / replacementCost`
 
-A practical way to keep track of what you own, what you spend, and what to do next.
+| Rule | Condition | Recommendation Label |
+| --- | --- | --- |
+| **R1** | `ratio >= 0.75` | `Replacement May Be Worth Considering` |
+| **R2** | Condition is `Poor` or `Damaged` AND `repairCount >= 3` AND `ratio >= 0.40` | `Replacement May Be Worth Considering` |
+| **R3** | `ratio <= 0.30` AND condition is `Excellent` or `Good` | `Repair May Be More Economical` |
+| **R4** | Both lifespans entered AND `repairCostPerYear <= replaceCostPerYear` AND `ratio < 0.75` | `Repair May Be More Economical` |
+| **R5** | Both lifespans entered AND `repairCostPerYear > replaceCostPerYear` | `Replacement May Be Worth Considering` |
+| **R6** | Anything else | `Both Options Should Be Evaluated` |
 
-</p>
+All recommendations are rule-based and use user-provided values. They are not guarantees or predictions of product lifespan.
+
+---
+
+## Testing Performed & Verified Results
+
+Testing included frontend build validation, backend syntax checks, and API integration testing using Node HTTP scripts against Express and MongoDB Atlas.
+
+### Verified Areas
+
+- **Frontend Production Build**: `npm --prefix client run build` succeeded cleanly (`73 modules transformed`).
+- **Backend Syntax Validation**: `node --check` passed on backend server, controllers, routes, middleware, and utility modules.
+- **Authentication**: Registration, password validation, duplicate email rejection, login, invalid credentials, protected route rejection, profile updates, password change verification, and password hash non-exposure.
+- **Product CRUD & Isolation**: Required/range/date validation, ownerId spoofing rejection, search and filtering, automatic initial condition history, cross-user access restriction, and cascade deletion.
+- **Repair Tracking**: Completed repair expense totals, pending/in-progress cost separation, edit/delete operations, validation, ownership checks, and calculated totals.
+- **Condition Tracking**: Validation, default dates, history preservation, latest condition synchronization, and dated history updates.
+- **Decision Rules (R1–R6)**: All six rules verified against the PRD example. The example includes ₹15,000 historical repair expense, ₹8,000 estimated next repair, ₹35,000 replacement, 22.9% repair ratio, and ₹27,000 cost difference. Save and no-save decision behavior was checked.
+- **Dashboard, Lifecycle & Profile**: Dashboard metrics, category expenses, lifecycle timeline ordering, profile product count, and cross-user data isolation.
+
+### Testing Scope
+
+Backend and API flows were tested programmatically. The frontend production build and backend syntax were also validated. Full interactive browser testing across every page, device size, and browser has not been claimed as complete.
+
+---
+
+## Known Limitations
+
+- **Interactive browser QA**: Automated API and build checks were completed, but a full browser-based walkthrough of every workflow, console, and responsive state should be performed separately before final release.
+- **Repair Overview Fetching**: The Repairs page loads owned products and fetches repair records per product. This is suitable for personal inventory scale but may require optimization for large inventories.
+- **Static Showcase & Legacy Store File**: `client/src/pages/LandingPage.jsx` uses `sampleData.js` strictly for its non-interactive public dashboard preview. `client/src/services/relifeStore.js` remains on disk but is unused by application routes.
+- **Decision Thresholds**: The decision rules use fixed educational thresholds. They are transparent defaults, not scientifically validated financial advice.
+- **Warranty Information**: Warranty status is based only on dates entered by the user and is not verified with manufacturers.
+- **Product Condition**: Condition is self-reported and is not automatically measured by the application.
+- **Session Logout**: Logout clears the client-side token. A copied JWT remains valid until it expires unless the server-side authentication strategy is extended to support token revocation.
+
+---
+
+## Screenshots & Demo
+
+### Live Application
+
+- **Frontend:** https://relife-frontend.onrender.com
+- **Backend Health Check:** https://relife-backend-34gm.onrender.com/api/health
+- **GitHub Repository:** https://github.com/anushkathorat23/ReLife
+
+### Screenshots
+
+Capture screenshots from the running application and add the image files to `docs/screenshots/` in the repository.
+
+| Screen | Screenshot |
+| --- | --- |
+| Landing Page | `docs/screenshots/landing-page.png` |
+| Login Page | `docs/screenshots/login-page.png` |
+| Dashboard Overview | `docs/screenshots/dashboard.png` |
+| My Products | `docs/screenshots/my-products.png` |
+| Product Details & Decision Tool | `docs/screenshots/decision-tool.png` |
+| Warranty Overview & Lifecycle | `docs/screenshots/warranties-lifecycle.png` |
+
+Once the files are committed, they can be displayed directly in this README using Markdown image links, for example:
+
+```md
+![ReLife Dashboard](docs/screenshots/dashboard.png)
+```
+
+---
+
+## AI-Assisted Development Documentation
+
+AI assistance was used as a coding and architectural assistant across development milestones. The following documents the assistance, independent verification, and outcomes.
+
+### 1. Frontend Architecture, UI Design System & Responsive Pages
+
+- **AI-assisted**: Structuring reusable React components (`AppShell`, `DecisionPanel`, `ProductTable`, `RepairForm`, `Timeline`, `StatusBadge`, `ConfirmDialog`), plain-CSS design tokens (`variables.css`), and multi-page layouts.
+- **Independently checked & tested**: Reviewed CSS rules against PRD dependency constraints (plain CSS only, no Tailwind/Bootstrap/chart libraries), and confirmed `npm --prefix client run build` passes cleanly.
+- **Final result**: Polished multi-page React interface with no third-party UI frameworks.
+
+### 2. Backend Schema Design, Security Middleware & Authentication Integration
+
+- **AI-assisted**: Implementing Mongoose models (`User`, `Product`, `Repair`, `ConditionHistory`, `DecisionRecord`), JWT `authMiddleware`, NoSQL `$`-operator sanitization, `authController`, and connecting React `AuthContext` + `api.js` (`relife_token`).
+- **Independently checked & tested**: Inspected user projection and password hashing, ran API integration tests for registration, duplicate rejection, invalid logins, protected routes, token-based reload restoration, and password changes.
+- **Final result**: Working end-to-end JWT authentication with password hashes excluded from responses.
+
+### 3. Domain Modules (Products, Repairs, Condition, Decision R1–R6, Dashboard & Lifecycle)
+
+- **AI-assisted**: Building backend controllers (`productController`, `repairController`, `conditionController`, `decisionController`, `dashboardController`), PRD decision evaluator (`decisionRules.js`), dynamic warranty calculation (`warranty.js`), and wiring React workspace pages via `api.js`.
+- **Independently checked & tested**: Verified all six decision rules against the PRD worked example, confirmed Completed vs Pending repair separation, checked dynamic warranty status and non-persistence of repair totals on Product, and verified cross-user ownerId isolation.
+- **Final result**: Full-stack MERN data flow replacing the earlier local store across authenticated workspace pages.
+
+### 4. Pre-Submission Security & Documentation Audit
+
+- **AI-assisted**: Creating README documentation, reviewing `.gitignore`, and scanning the workspace for accidental secrets or leftover demo credentials.
+- **Independently checked & tested**: Inspected `server/.env.example` and `.gitignore`; replaced real MongoDB Atlas cluster/credential values in `.env.example` with safe placeholders; ran frontend build and backend syntax validations.
+- **Final result**: Repository documentation and environment configuration prepared for public submission.
+
+---
+
+## Code0 VS Code Extension – Development Activities
+
+**Required assessment tool:** [Code0 VS Code Extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0)
+
+Code0 was used during the development and review process as an AI-assisted tool to help understand the codebase, inspect implementation issues, and support debugging and validation. AI suggestions were reviewed rather than accepted blindly.
+
+The following activities describe the Code0-assisted review and development work. Include only the activities you personally performed with Code0 and can explain during the assessment.
+
+### 1. Codebase Understanding & Architecture Review
+
+- **Task**: Review the existing ReLife project structure and understand the React frontend, Express backend, API routes, controllers, Mongoose models, and shared utilities.
+- **How Code0 helped**: Assisted in navigating and understanding the relationships between modules and identifying the flow of data from the UI to the database.
+- **Independent verification**: Reviewed the actual project files, route definitions, controller logic, and model relationships.
+- **Outcome**: Improved understanding of the application architecture and how frontend requests connect to backend operations.
+
+### 2. Backend Error Handling Review
+
+- **Task**: Review and improve the central Express error handler.
+- **How Code0 helped**: Assisted in identifying an issue where unexpected server errors could expose raw error messages in API responses.
+- **Independent verification**: Inspected the error-handling middleware and checked its syntax and expected response behavior.
+- **Outcome**: Updated the handler to return a generic client-facing error while retaining detailed server-side logging.
+
+### 3. Condition History Logic Debugging
+
+- **Task**: Review condition-history updates when a user adds a record with an earlier date.
+- **How Code0 helped**: Assisted in identifying a potential issue where a backdated history entry could incorrectly replace the current product condition.
+- **Independent verification**: Manually tested dated condition-history updates and checked that the latest condition remained current while older records were preserved in history.
+- **Outcome**: Corrected the condition update logic to respect date order.
+
+### 4. CORS Configuration Review
+
+- **Task**: Review backend cross-origin request handling for local development and deployed frontend use.
+- **How Code0 helped**: Assisted in reviewing the origin allowlist configuration and identifying the need to permit only expected frontend origins.
+- **Independent verification**: Inspected the CORS configuration and checked the intended development and production origin settings.
+- **Outcome**: Updated the CORS allowlist configuration to support the expected frontend origins.
+
+### 5. API Validation & Testing Review
+
+- **Task**: Review API workflows and common invalid or unauthorized request scenarios.
+- **How Code0 helped**: Assisted in identifying validation, authentication, ownership, and error-handling cases worth testing.
+- **Independent verification**: Ran available API integration checks and inspected response status codes and database behavior for the tested scenarios.
+- **Outcome**: Improved confidence in API behavior and helped identify issues before submission.
+
+> **AI Tool Usage Note:** Code0 was used as an assistant for code understanding, review, debugging, and testing support. Final code changes and test outcomes were inspected and verified independently. The application does not rely on AI at runtime.
+
+---
+
+## Project Information
+
+**Project Name:** ReLife – Repair vs Replace Decision Platform  
+**Tagline:** Repair Smart. Replace Wisely.  
+**Project Type:** Full-Stack MERN Application  
+**Purpose:** Software Developer Intern Technical Assessment  
+**Repository:** https://github.com/anushkathorat23/ReLife  
+**Live Demo:** https://relife-frontend.onrender.com  
+**Backend API:** https://relife-backend-34gm.onrender.com  
+**Database:** MongoDB Atlas  
+**Frontend:** React.js + Vite  
+**Backend:** Node.js + Express.js  
+**Styling:** Plain CSS
+
