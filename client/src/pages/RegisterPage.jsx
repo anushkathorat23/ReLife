@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BrandLogoIcon } from '../components/Icons';
-import { StatusBadge } from '../components/StatusBadge';
+import {
+  ArrowRightIcon,
+  BrandLogoIcon,
+  EyeIcon,
+  EyeOffIcon,
+} from '../components/Icons';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
+import '../styles/login.css';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,6 +21,7 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,156 +66,154 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="public-shell">
-      <header className="public-nav">
-        <div className="public-nav-inner">
+    <div className="auth-page">
+      {/* Subtle Themed Architectural Background */}
+      <div className="auth-arch-panels" aria-hidden="true">
+        <div className="auth-arch-panel" />
+        <div className="auth-arch-panel auth-arch-panel--lit" />
+        <div className="auth-arch-panel auth-arch-panel--lit" />
+        <div className="auth-arch-panel" />
+        <div className="auth-arch-panel auth-arch-panel--lit" />
+        <div className="auth-arch-panel" />
+      </div>
+      <div className="auth-glow" aria-hidden="true" />
+
+      <header className="auth-topbar">
+        <div className="auth-topbar-inner">
           <Link to="/" className="brand-link">
             <div className="brand-mark">
               <BrandLogoIcon size={18} />
             </div>
             <div className="brand-text">
-              <span className="brand-name">ReLife</span>
-              <span className="brand-tagline">Repair Smart. Replace Wisely.</span>
+              <span className="brand-name" style={{ color: '#faf6f0' }}>
+                ReLife
+              </span>
             </div>
           </Link>
-          <div className="public-nav-actions">
-            <Link to="/login" className="btn btn--secondary btn--sm">
+
+          <div className="auth-topbar-actions">
+            <Link to="/" className="auth-nav-link">
+              Back to Home
+            </Link>
+            <Link to="/login" className="auth-nav-cta">
               Sign In
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="auth-center">
-        <div className="auth-split-wrap">
-          <section className="card-split" aria-labelledby="register-heading">
-            <div className="card-split-dark">
-              <div>
-                <StatusBadge label="Start Fresh" tone="warning" showDot={false} />
-                <h1
-                  style={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.25, marginTop: '16px', marginBottom: '12px' }}
-                >
-                  Build a calm record of every device you own.
-                </h1>
-                <p style={{ color: 'var(--color-text-sidebar)', fontSize: '0.9375rem' }}>
-                  Register your products once, log maintenance visits as they happen, and evaluate
-                  future repair bills with transparent rules.
-                </p>
-              </div>
-              <div className="list-stack" style={{ fontSize: '0.8125rem', color: '#e9d7df' }}>
-                <div>01 · Track warranty expiry dates automatically</div>
-                <div>02 · Separate completed spend from pending quotes</div>
-                <div>03 · Compare repair vs replace with rules R1–R6</div>
-              </div>
+      <main className="auth-main">
+        <section className="auth-card" aria-labelledby="register-heading">
+          <div className="auth-card-header">
+            <span className="auth-eyebrow">Get Started</span>
+            <h1 id="register-heading" className="auth-title">
+              Create your ReLife account
+            </h1>
+            <p className="auth-subtitle">
+              Start tracking your products, warranties, and repair decisions in one place.
+            </p>
+          </div>
+
+          {formError && (
+            <div className="auth-error-banner" role="alert">
+              {formError}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} noValidate className="auth-form">
+            <div className="form-field">
+              <label htmlFor="register-name" className="form-label">
+                Full Name
+              </label>
+              <input
+                id="register-name"
+                type="text"
+                autoComplete="name"
+                placeholder="e.g. Aarav Sharma"
+                className="auth-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.name)}
+              />
+              {fieldErrors.name && <span className="form-error">{fieldErrors.name}</span>}
             </div>
 
-            <div className="card-split-light">
-              <div className="card-header">
-                <div>
-                  <h2 id="register-heading" className="card-title" style={{ fontSize: 'var(--text-xl)' }}>
-                    Create your ReLife account
-                  </h2>
-                  <p className="card-subtitle">
-                    Begin with a clean registry and add your first product.
-                  </p>
-                </div>
-              </div>
+            <div className="form-field">
+              <label htmlFor="register-email" className="form-label">
+                Email Address
+              </label>
+              <input
+                id="register-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                className="auth-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.email)}
+              />
+              {fieldErrors.email && <span className="form-error">{fieldErrors.email}</span>}
+            </div>
 
-              {formError && (
-                <div className="auth-alert-error" role="alert">
-                  {formError}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} noValidate className="list-stack">
-                <div className="form-field">
-                  <label htmlFor="register-name" className="form-label">
-                    Full Name
-                  </label>
-                  <input
-                    id="register-name"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="e.g. Aarav Sharma"
-                    className="form-input"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    aria-invalid={Boolean(fieldErrors.name)}
-                  />
-                  {fieldErrors.name && <span className="form-error">{fieldErrors.name}</span>}
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="register-email" className="form-label">
-                    Email Address
-                  </label>
-                  <input
-                    id="register-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="you@example.com"
-                    className="form-input"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    aria-invalid={Boolean(fieldErrors.email)}
-                  />
-                  {fieldErrors.email && <span className="form-error">{fieldErrors.email}</span>}
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="register-password" className="form-label">
-                    Password
-                  </label>
-                  <input
-                    id="register-password"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="At least 8 characters"
-                    className="form-input"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    aria-invalid={Boolean(fieldErrors.password)}
-                  />
-                  {fieldErrors.password && (
-                    <span className="form-error">{fieldErrors.password}</span>
-                  )}
-                </div>
-
-                <div className="form-field">
-                  <label htmlFor="register-confirm" className="form-label">
-                    Confirm Password
-                  </label>
-                  <input
-                    id="register-confirm"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder="Re-enter password"
-                    className="form-input"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                  />
-                  {fieldErrors.confirmPassword && (
-                    <span className="form-error">{fieldErrors.confirmPassword}</span>
-                  )}
-                </div>
-
+            <div className="form-field">
+              <label htmlFor="register-password" className="form-label">
+                Password
+              </label>
+              <div className="auth-input-wrap">
+                <input
+                  id="register-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                  className="auth-input auth-input--with-toggle"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.password)}
+                />
                 <button
-                  type="submit"
-                  className="btn btn--primary btn--lg"
-                  style={{ width: '100%' }}
-                  disabled={isSubmitting}
+                  type="button"
+                  className="auth-pw-toggle"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
                 >
-                  {isSubmitting ? 'Creating Account...' : 'Create Account'}
+                  {showPassword ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
                 </button>
-              </form>
-
-              <p className="auth-footer-note">
-                Already have an account? <Link to="/login">Sign in</Link>
-              </p>
+              </div>
+              {fieldErrors.password && <span className="form-error">{fieldErrors.password}</span>}
             </div>
-          </section>
-        </div>
+
+            <div className="form-field">
+              <label htmlFor="register-confirm" className="form-label">
+                Confirm Password
+              </label>
+              <input
+                id="register-confirm"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                placeholder="Re-enter password"
+                className="auth-input"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              />
+              {fieldErrors.confirmPassword && (
+                <span className="form-error">{fieldErrors.confirmPassword}</span>
+              )}
+            </div>
+
+            <button type="submit" className="auth-submit-btn" disabled={isSubmitting}>
+              <span>{isSubmitting ? 'Creating Account...' : 'Create Account'}</span>
+              {!isSubmitting && <ArrowRightIcon size={16} />}
+            </button>
+          </form>
+
+          <p className="auth-switch-prompt">
+            Already have an account? <Link to="/login">Sign in</Link>
+          </p>
+        </section>
+
+        <p className="auth-footnote">Repair Smart. Replace Wisely.</p>
       </main>
     </div>
   );

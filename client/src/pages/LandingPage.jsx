@@ -14,40 +14,86 @@ import { useAuth } from '../context/AuthContext';
 import { SAMPLE_PRODUCTS, SAMPLE_REPAIRS } from '../data/sampleData';
 import '../styles/landing.css';
 import { DECISION_DISCLAIMER } from '../utils/constants';
-import { evaluateRepairVsReplace } from '../utils/decisionRules';
-import { formatDate, formatINR } from '../utils/formatters';
+import { formatINR } from '../utils/formatters';
 import { computeWarrantyInfo } from '../utils/warranty';
 
-const WORKFLOW_STEPS = [
+const LIFECYCLE_JOURNEY_STEPS = [
   {
     step: '01',
-    title: 'Purchase',
-    desc: 'Register your product with purchase date, price in ₹, and optional expected lifespan.',
-    icon: <ProductsIcon size={16} />,
+    title: 'Add What You Own',
+    desc: 'Register electronics and appliances with purchase and warranty dates.',
+    tag: 'Inventory',
+    icon: <ProductsIcon size={20} />,
   },
   {
     step: '02',
-    title: 'Track',
-    desc: 'Monitor Active, Expiring Soon (30 days), and Expired warranties in one registry.',
-    icon: <WarrantyIcon size={16} />,
+    title: 'Track Its Journey',
+    desc: 'Log repair expenses, maintenance records, and condition updates.',
+    tag: 'Tracking',
+    icon: <LifecycleIcon size={20} />,
   },
   {
     step: '03',
-    title: 'Maintain',
-    desc: 'Record user-reported condition updates from Excellent down to Fair, Poor, or Damaged.',
-    icon: <LifecycleIcon size={16} />,
+    title: 'Make a Smarter Choice',
+    desc: 'Compare repair vs. replacement estimates using transparent rules.',
+    tag: 'Decision',
+    icon: <DecisionIcon size={20} />,
+  },
+];
+
+const PRODUCT_STORY_STAGES = [
+  {
+    stage: 'Purchase',
+    date: 'Mar 2023',
+    status: 'Logged',
+    detail: 'Registered at ₹28,500 with invoice & serial number.',
+    icon: <ProductsIcon size={16} />,
   },
   {
-    step: '04',
-    title: 'Repair',
-    desc: 'Log completed repairs separately from Pending or In Progress technician quotes.',
+    stage: 'Warranty',
+    date: 'Mar 2025',
+    status: 'Tracked',
+    detail: '2-year coverage monitored through expiry.',
+    icon: <WarrantyIcon size={16} />,
+  },
+  {
+    stage: 'Repairs',
+    date: 'Aug 2025',
+    status: 'Completed',
+    detail: '2 completed services logged (₹5,400 total).',
     icon: <RepairsIcon size={16} />,
   },
   {
-    step: '05',
-    title: 'Decide',
-    desc: 'Compare next repair estimate against replacement cost using transparent rules R1–R6.',
+    stage: 'Condition',
+    date: 'Jan 2026',
+    status: 'Good',
+    detail: 'Verified Good after routine maintenance.',
+    icon: <LifecycleIcon size={16} />,
+  },
+  {
+    stage: 'Decision',
+    date: 'Next Event',
+    status: 'Ready',
+    detail: 'Evaluate next repair quote vs. replacement cost.',
     icon: <DecisionIcon size={16} />,
+  },
+];
+
+const RESPONSIBLE_PILLARS = [
+  {
+    numeral: 'I',
+    title: 'Organize repair history',
+    desc: 'Keep service records together to avoid repeat diagnostics and premature write-offs.',
+  },
+  {
+    numeral: 'II',
+    title: 'Understand product condition',
+    desc: 'Track condition over time to tell a routine fix apart from end-of-life wear.',
+  },
+  {
+    numeral: 'III',
+    title: 'Maintain with intention',
+    desc: 'Clear cost comparisons encourage repairing what still has value.',
   },
 ];
 
@@ -109,24 +155,6 @@ export function LandingPage() {
   const expenseByCategory = Array.from(categoryTotals.entries())
     .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount);
-
-  // Worked Repair vs Replace example (₹8,000 repair vs ₹35,000 replacement)
-  const workedExample = evaluateRepairVsReplace({
-    nextRepairCost: 8000,
-    replacementCost: 35000,
-    condition: 'Good',
-    repairCount: 2,
-    historicalRepairTotal: 15000,
-  });
-
-  // Mockup comparison highlight
-  const mockupInsight = evaluateRepairVsReplace({
-    nextRepairCost: 18500,
-    replacementCost: 39000,
-    condition: 'Poor',
-    repairCount: 3,
-    historicalRepairTotal: 21700,
-  });
 
   function handleExploreDashboard() {
     navigate(isAuthenticated ? '/dashboard' : '/login');
@@ -284,22 +312,15 @@ export function LandingPage() {
                           Asset Lifecycle Overview
                         </div>
                         <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                          Visual preview using sample household &amp; student product records
+                          Household &amp; electronics overview
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn--primary btn--sm"
-                        onClick={handleExploreDashboard}
-                      >
-                        Explore Dashboard
-                      </button>
                     </div>
 
                     {/* Registered Products, Repair Expenses, Warranties */}
                     <div className="lp-mockup-kpis">
                       <div className="lp-mockup-kpi">
-                        <div className="lp-mockup-kpi-label">Registered Products</div>
+                        <div className="lp-mockup-kpi-label">Products</div>
                         <div className="lp-mockup-kpi-val tabular-nums">
                           {SAMPLE_PRODUCTS.length}
                         </div>
@@ -315,7 +336,7 @@ export function LandingPage() {
                         <div className="lp-mockup-kpi-val tabular-nums">{activeWarrantyCount}</div>
                       </div>
                       <div className="lp-mockup-kpi">
-                        <div className="lp-mockup-kpi-label">Expired Coverage</div>
+                        <div className="lp-mockup-kpi-label">Expired</div>
                         <div className="lp-mockup-kpi-val tabular-nums">
                           {expiredWarrantyCount}
                         </div>
@@ -327,16 +348,13 @@ export function LandingPage() {
                       <div className="lp-mockup-panel">
                         <div className="lp-mockup-panel-head">
                           <span>Repair Expenses by Category</span>
-                          <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                            Completed only
-                          </span>
                         </div>
                         <ExpenseChart data={expenseByCategory} />
                       </div>
 
                       <div className="lp-mockup-panel lp-mockup-panel--warm">
                         <div className="lp-mockup-panel-head">
-                          <span>Warranty Status Alerts</span>
+                          <span>Warranty Alerts</span>
                           <StatusBadge
                             label={`${expiringSoonProducts.length} Expiring Soon`}
                             tone="warning"
@@ -349,65 +367,12 @@ export function LandingPage() {
                               <div>
                                 <div style={{ fontWeight: 600 }}>{item.productName}</div>
                                 <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                                  {item.brand} · {item.daysRemaining} days remaining
+                                  {item.brand} · {item.daysRemaining}d left
                                 </div>
                               </div>
                               <StatusBadge label={item.warrantyStatus} />
                             </div>
                           ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Repair vs Replace Comparison & Recent Product Activity */}
-                    <div className="lp-mockup-grid">
-                      <div className="lp-mockup-panel lp-mockup-panel--accent">
-                        <div className="lp-mockup-panel-head">
-                          <span>Repair vs Replace Comparison</span>
-                          <StatusBadge
-                            label={`Rule ${mockupInsight.ruleCode}`}
-                            tone="warning"
-                            showDot={false}
-                          />
-                        </div>
-                        <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '4px' }}>
-                          LG 1.5 Ton Split AC — {mockupInsight.recommendation}
-                        </div>
-                        <p style={{ fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                          Quote {formatINR(mockupInsight.nextRepairCost)} vs Replacement{' '}
-                          {formatINR(mockupInsight.replacementCost)} ({mockupInsight.ratioPercent}%
-                          ratio, Poor condition, 3 repairs).
-                        </p>
-                      </div>
-
-                      <div className="lp-mockup-panel">
-                        <div className="lp-mockup-panel-head">
-                          <span>Recent Product Activity</span>
-                        </div>
-                        <div className="lp-preview-mini-list">
-                          {SAMPLE_REPAIRS.slice(0, 2).map((rep) => {
-                            const prod = SAMPLE_PRODUCTS.find((p) => p.id === rep.productId);
-                            return (
-                              <div key={rep.id} className="lp-mockup-row">
-                                <div>
-                                  <div style={{ fontWeight: 600 }}>
-                                    {prod?.productName || 'Product'}
-                                  </div>
-                                  <div
-                                    style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}
-                                  >
-                                    {rep.issueDescription}
-                                  </div>
-                                </div>
-                                <span
-                                  className="tabular-nums"
-                                  style={{ fontSize: '11px', fontWeight: 600 }}
-                                >
-                                  {formatDate(rep.repairDate)}
-                                </span>
-                              </div>
-                            );
-                          })}
                         </div>
                       </div>
                     </div>
@@ -466,255 +431,471 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* B. How ReLife Works: Purchase -> Track -> Maintain -> Repair -> Decide */}
-        <section id="how-it-works" className="lp-band-charcoal">
-          <div className="landing-container">
-            <div className="lp-section-head">
-              <div className="lp-eyebrow">How ReLife Works</div>
-              <h2 className="lp-section-title">
-                Purchase → Track → Maintain → Repair → Decide
+        {/* SECTION 1: PRODUCT LIFECYCLE JOURNEY */}
+        <section id="how-it-works" className="lp-band-navy lp-journey-section">
+          <div className="lp-navy-glow" aria-hidden="true" />
+          <div className="landing-container lp-relative">
+            <div className="lp-section-head lp-section-head--center">
+              <div className="lp-teal-eyebrow">Product Lifecycle Journey</div>
+              <h2 className="lp-section-title lp-section-title--light">
+                From day-one ownership to confident decisions
               </h2>
-              <p className="lp-section-lead">
-                Five clear lifecycle stages connecting day-one ownership to confident replacement
-                timing.
+              <p className="lp-section-lead lp-section-lead--light">
+                Three connected stages that turn scattered receipts into clear lifecycle decisions.
               </p>
             </div>
 
-            <div className="lp-flow-track">
-              {WORKFLOW_STEPS.map((item) => (
-                <article key={item.step} className="lp-flow-step">
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <div className="lp-flow-icon" aria-hidden="true">
-                      {item.icon}
+            <div className="lp-journey-flow">
+              <div className="lp-journey-spine" aria-hidden="true">
+                <span className="lp-journey-spine-pulse" />
+              </div>
+
+              {LIFECYCLE_JOURNEY_STEPS.map((item, idx) => (
+                <article
+                  key={item.step}
+                  className={`lp-journey-stage lp-journey-stage--${idx + 1}`}
+                >
+                  <div className="lp-journey-stage-rail">
+                    <div className="lp-journey-badge">
+                      <span className="lp-journey-icon" aria-hidden="true">
+                        {item.icon}
+                      </span>
                     </div>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--lp-amber)' }}>
+                    <span className="lp-journey-watermark" aria-hidden="true">
                       {item.step}
                     </span>
                   </div>
-                  <h3 className="lp-flow-title">{item.title}</h3>
-                  <p className="lp-flow-desc">{item.desc}</p>
+
+                  <div className="lp-journey-stage-content">
+                    <span className="lp-journey-tag" style={{ display: 'inline-block', marginBottom: '6px' }}>
+                      {item.tag}
+                    </span>
+                    <h3 className="lp-journey-title">
+                      {item.step} — {item.title}
+                    </h3>
+                    <p className="lp-journey-desc">{item.desc}</p>
+                  </div>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* C. Repair vs Replace Example (₹8,000 vs ₹35,000) */}
-        <section className="lp-band-cream">
+        {/* SECTION 2: YOUR PRODUCT'S STORY */}
+        <section id="product-story" className="lp-band-offwhite">
           <div className="landing-container">
             <div className="lp-section-head">
-              <div className="lp-eyebrow">Repair vs Replace Example</div>
-              <h2 className="lp-section-title">
-                Transparent math before you approve the repair
+              <div className="lp-teal-eyebrow lp-teal-eyebrow--dark">Your Product&apos;s Story</div>
+              <h2 className="lp-section-title lp-section-title--navy">
+                Every milestone in one product record
               </h2>
-              <p className="lp-section-lead">
-                Past repair spending is shown separately so sunk costs never distort your next
-                decision.
+              <p className="lp-section-lead lp-section-lead--navy">
+                Follow warranty windows, repairs, and condition updates in a single timeline.
               </p>
             </div>
 
-            <div className="lp-compare-panel">
-              <div className="lp-compare-costs">
-                <div>
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.08em',
-                      color: 'var(--lp-amber)',
-                    }}
-                  >
-                    Worked Example · Condition: Good
-                  </span>
-                  <h3 style={{ fontSize: '1.35rem', fontWeight: 700, marginTop: '8px' }}>
-                    ₹8,000 repair vs ₹35,000 replacement
-                  </h3>
+            {/* Digital Product Dossier Window */}
+            <div className="lp-dossier-window">
+              <div className="lp-dossier-chrome">
+                <div className="lp-dossier-chrome-left">
+                  <span className="lp-dossier-dot lp-dossier-dot--coral" />
+                  <span className="lp-dossier-dot lp-dossier-dot--amber" />
+                  <span className="lp-dossier-dot" />
+                  <span className="lp-dossier-id">APPL-265L</span>
                 </div>
-
-                <div className="already-spent-box" style={{ marginBottom: 0 }}>
-                  <div>
-                    <div className="already-spent-label">Already Spent (Historical)</div>
-                    <div className="already-spent-note">
-                      Displayed for context, not used to justify replacement
-                    </div>
-                  </div>
-                  <div className="already-spent-amount tabular-nums">
-                    {formatINR(workedExample.historicalRepairTotal)}
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span>Repair-to-Replacement Ratio</span>
-                  <strong className="tabular-nums">{workedExample.ratioPercent}%</strong>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span>Cost Difference (Replace − Repair)</span>
-                  <strong className="tabular-nums">{formatINR(workedExample.difference)}</strong>
-                </div>
+                <span className="lp-dossier-badge">Illustrative Sample</span>
               </div>
 
-              <div className="lp-compare-card">
-                <div className="card-header">
-                  <div>
-                    <h3 className="card-title">Cost Comparison &amp; Rule Output</h3>
-                    <p className="card-subtitle">Evaluated using rules R1–R6 in strict order</p>
+              <div className="lp-dossier-body">
+                {/* Left Pinned Asset Summary */}
+                <aside className="lp-dossier-sidebar">
+                  <div className="lp-dossier-asset-head">
+                    <div className="lp-story-product-icon" aria-hidden="true">
+                      <ProductsIcon size={22} />
+                    </div>
+                    <div>
+                      <div className="lp-story-product-meta">Home Appliance</div>
+                      <h3 className="lp-story-product-name">
+                        265L Double-Door Refrigerator
+                      </h3>
+                    </div>
                   </div>
-                  <Link to="/decision-tool" className="btn btn--secondary btn--sm">
-                    Try Decision Tool
+
+                  <div className="lp-dossier-kv-list">
+                    <div className="lp-dossier-kv">
+                      <span>Purchased</span>
+                      <strong className="tabular-nums">14 Mar 2023</strong>
+                    </div>
+                    <div className="lp-dossier-kv">
+                      <span>Condition</span>
+                      <StatusBadge label="Good" tone="success" />
+                    </div>
+                    <div className="lp-dossier-kv">
+                      <span>Warranty</span>
+                      <StatusBadge label="Expired" />
+                    </div>
+                    <div className="lp-dossier-kv">
+                      <span>Repairs</span>
+                      <strong className="tabular-nums">2 · ₹5,400</strong>
+                    </div>
+                  </div>
+                </aside>
+
+                {/* Right Chronological Event Ledger */}
+                <div
+                  className="lp-dossier-timeline"
+                  role="list"
+                  aria-label="Product lifecycle stages"
+                >
+                  <div className="lp-dossier-timeline-head">
+                    <span>Lifecycle Timeline</span>
+                    <span>5 Stages</span>
+                  </div>
+
+                  <div className="lp-dossier-events">
+                    <div className="lp-dossier-spine" aria-hidden="true" />
+                    {PRODUCT_STORY_STAGES.map((stage, index) => (
+                      <div key={stage.stage} className="lp-dossier-event" role="listitem">
+                        <div className="lp-dossier-event-node" aria-hidden="true">
+                          {stage.icon}
+                        </div>
+                        <div className="lp-dossier-event-main">
+                          <div className="lp-dossier-event-top">
+                            <span className="lp-dossier-event-step">0{index + 1}</span>
+                            <h4 className="lp-dossier-event-title">{stage.stage}</h4>
+                            <span className="lp-dossier-event-status">{stage.status}</span>
+                          </div>
+                          <p className="lp-dossier-event-detail">{stage.detail}</p>
+                        </div>
+                        <div className="lp-dossier-event-date tabular-nums">{stage.date}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 3: REPAIR VS REPLACE COMPARISON */}
+        <section id="features" className="lp-band-white">
+          <div className="landing-container">
+            <div className="lp-story-header-row">
+              <div className="lp-section-head" style={{ marginBottom: 0 }}>
+                <div className="lp-teal-eyebrow lp-teal-eyebrow--dark">
+                  Repair vs Replace Comparison
+                </div>
+                <h2 className="lp-section-title lp-section-title--navy">
+                  Clear cost math before you approve a repair
+                </h2>
+                <p className="lp-section-lead lp-section-lead--navy">
+                  See repair cost, replacement cost, and the rule-based verdict at a glance.
+                </p>
+              </div>
+              <span className="lp-illustrative-pill">Illustrative Example</span>
+            </div>
+
+            {/* Unified Decision Canvas — Main Visual Highlight */}
+            <div className="lp-decision-canvas">
+              <div className="lp-decision-focal">
+                <div className="lp-decision-focal-left">
+                  <div className="lp-decision-focal-eyebrow">
+                    <span className="lp-decision-pulse-dot" aria-hidden="true" />
+                    <span>Verdict · Good Condition</span>
+                  </div>
+                  <h3 className="lp-decision-focal-title">
+                    Repair appears financially reasonable
+                  </h3>
+                  <p className="lp-decision-focal-desc">
+                    Repairing costs under a quarter of a new unit, with past spending kept separate
+                    so sunk costs never skew your choice.
+                  </p>
+                </div>
+
+                <div className="lp-decision-focal-kpis">
+                  <div className="lp-decision-kpi">
+                    <span>Repair Ratio</span>
+                    <strong className="lp-decision-kpi-accent tabular-nums">22.9%</strong>
+                  </div>
+                  <div className="lp-decision-kpi">
+                    <span>Savings</span>
+                    <strong className="tabular-nums">₹27,000</strong>
+                  </div>
+                  <Link to="/decision-tool" className="lp-vs-tool-link">
+                    <span>Try Decision Tool</span>
+                    <ArrowRightIcon size={14} />
                   </Link>
                 </div>
+              </div>
 
-                <div className="comparison-visual">
-                  <div className="comparison-bar-group">
-                    <div className="comparison-bar-head">
-                      <span>Next Repair Estimate</span>
-                      <span className="tabular-nums">
-                        {formatINR(workedExample.nextRepairCost)} ({workedExample.ratioPercent}%)
-                      </span>
+              <div className="lp-decision-scale-body">
+                <div className="lp-scale-endpoints">
+                  <div className="lp-scale-endpoint lp-scale-endpoint--repair">
+                    <div className="lp-scale-endpoint-icon" aria-hidden="true">
+                      <RepairsIcon size={18} />
                     </div>
-                    <div className="comparison-track">
-                      <div
-                        className="comparison-fill--repair"
-                        style={{ width: `${Math.round(workedExample.ratio * 100)}%` }}
-                      />
+                    <div>
+                      <div className="lp-scale-endpoint-label">Repair Estimate</div>
+                      <div className="lp-scale-endpoint-val tabular-nums">₹8,000</div>
                     </div>
                   </div>
 
-                  <div className="comparison-bar-group">
-                    <div className="comparison-bar-head">
-                      <span>Replacement Estimate</span>
-                      <span className="tabular-nums">{formatINR(workedExample.replacementCost)}</span>
+                  <div className="lp-scale-bridge" aria-hidden="true">
+                    <span className="lp-scale-bridge-line" />
+                    <span className="lp-scale-bridge-pill">vs</span>
+                    <span className="lp-scale-bridge-line" />
+                  </div>
+
+                  <div className="lp-scale-endpoint lp-scale-endpoint--replace">
+                    <div className="lp-scale-endpoint-icon lp-scale-endpoint-icon--plum" aria-hidden="true">
+                      <ProductsIcon size={18} />
                     </div>
-                    <div className="comparison-track">
-                      <div className="comparison-fill--replace" style={{ width: '100%' }} />
+                    <div>
+                      <div className="lp-scale-endpoint-label">Replacement Estimate</div>
+                      <div className="lp-scale-endpoint-val tabular-nums">₹35,000</div>
                     </div>
                   </div>
                 </div>
 
-                <div className="decision-result-banner decision-result-banner--repair">
-                  <span className="decision-rule-tag">Rule {workedExample.ruleCode} matched</span>
-                  <div className="decision-recommendation">{workedExample.recommendation}</div>
-                  <p className="decision-reason">{workedExample.reason}</p>
+                {/* Proportional Cost Bars */}
+                <div className="lp-vs-bars">
+                  <div className="lp-vs-bar-row">
+                    <div className="lp-vs-bar-label">
+                      <span>Next Repair</span>
+                    </div>
+                    <div className="lp-vs-bar-track">
+                      <div className="lp-vs-bar-fill lp-vs-bar-fill--teal" style={{ width: '22.9%' }} />
+                    </div>
+                  </div>
+
+                  <div className="lp-vs-bar-row">
+                    <div className="lp-vs-bar-label">
+                      <span>New Replacement</span>
+                    </div>
+                    <div className="lp-vs-bar-track">
+                      <div className="lp-vs-bar-fill lp-vs-bar-fill--navy" style={{ width: '100%' }} />
+                    </div>
+                  </div>
                 </div>
 
-                <div className="disclaimer-box">{DECISION_DISCLAIMER}</div>
+                {/* Threshold Spectrum */}
+                <div className="lp-vs-ratio-meter">
+                  <div className="lp-vs-ratio-meter-head">
+                    <span>Decision Threshold Scale</span>
+                    <span className="tabular-nums">50% High-Cost Threshold</span>
+                  </div>
+                  <div className="lp-vs-meter-track">
+                    <div className="lp-vs-meter-zone lp-vs-meter-zone--low" />
+                    <div className="lp-vs-meter-zone lp-vs-meter-zone--mid" />
+                    <div className="lp-vs-meter-zone lp-vs-meter-zone--high" />
+                    <div className="lp-vs-meter-pin" style={{ left: '22.9%' }} />
+                  </div>
+                  <div className="lp-vs-meter-ticks">
+                    <span>0% · Repair</span>
+                    <span>35%</span>
+                    <span>50%</span>
+                    <span>100% · Replace</span>
+                  </div>
+                </div>
+
+                <div className="lp-vs-disclaimer">{DECISION_DISCLAIMER}</div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* D. Product Features (Varied Dark, Cream & Compact Panels) */}
-        <section id="features" className="lp-band-charcoal">
-          <div className="landing-container">
-            <div className="lp-section-head">
-              <div className="lp-eyebrow">Product Features</div>
-              <h2 className="lp-section-title">Everything needed to manage what you own</h2>
-            </div>
+        {/* SECTION 4: RESPONSIBLE PRODUCT LIFECYCLE */}
+        <section id="sustainability" className="lp-band-navy lp-sustain-section">
+          <div className="lp-navy-glow" aria-hidden="true" />
+          <div className="landing-container lp-relative">
+            <div className="lp-sustain-spread">
+              {/* Left: Sculptural Circular Lifecycle Illustration */}
+              <div className="lp-sustain-visual" aria-hidden="true">
+                <div className="lp-circular-diagram">
+                  <svg
+                    className="lp-circular-svg"
+                    viewBox="0 0 360 360"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <defs>
+                      <linearGradient id="lpLifecycleRing" x1="0" y1="0" x2="360" y2="360" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#ea6f5a" stopOpacity="0.9" />
+                        <stop offset="50%" stopColor="#f2a15b" stopOpacity="0.65" />
+                        <stop offset="100%" stopColor="#633044" stopOpacity="0.9" />
+                      </linearGradient>
+                    </defs>
+                    <circle
+                      cx="180"
+                      cy="180"
+                      r="152"
+                      stroke="rgba(255,255,255,0.06)"
+                      strokeWidth="1"
+                    />
+                    <circle
+                      cx="180"
+                      cy="180"
+                      r="122"
+                      stroke="url(#lpLifecycleRing)"
+                      strokeWidth="2.5"
+                      strokeDasharray="10 8"
+                    />
+                    <circle
+                      cx="180"
+                      cy="180"
+                      r="76"
+                      fill="rgba(234, 111, 90, 0.08)"
+                      stroke="rgba(242, 161, 91, 0.32)"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
 
-            <div className="lp-features-bento">
-              <article className="lp-feature-gradient">
-                <span className="lp-eyebrow" style={{ color: 'var(--lp-amber)' }}>
-                  Decision Support
-                </span>
-                <h3 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: '10px' }}>
-                  Transparent rules R1–R6 with optional cost-per-year comparison
-                </h3>
-                <p style={{ color: '#e6d7df', fontSize: '0.925rem', lineHeight: 1.65 }}>
-                  Compare repair quotes against replacement cost, inspect optional remaining
-                  lifespan vs new replacement lifespan, and save evaluations only when you choose.
-                </p>
-              </article>
+                  <div className="lp-circular-center">
+                    <div className="lp-circular-center-icon">
+                      <BrandLogoIcon size={26} />
+                    </div>
+                    <span className="lp-circular-center-title">Circular Care</span>
+                    <span className="lp-circular-center-sub">Informed Stewardship</span>
+                  </div>
 
-              <article className="lp-feature-cream">
-                <div className="card-header">
-                  <h3 className="card-title">Dynamic Warranty Grouping</h3>
-                  <div className="summary-icon summary-icon--success">
-                    <WarrantyIcon />
+                  <div className="lp-orbit-node lp-orbit-node--top">
+                    <span>Own &amp; Register</span>
+                  </div>
+                  <div className="lp-orbit-node lp-orbit-node--right">
+                    <span>Track Condition</span>
+                  </div>
+                  <div className="lp-orbit-node lp-orbit-node--bottom">
+                    <span>Maintain &amp; Repair</span>
+                  </div>
+                  <div className="lp-orbit-node lp-orbit-node--left">
+                    <span>Decide Wisely</span>
                   </div>
                 </div>
-                <p className="page-header-desc">
-                  Automatically separates Expiring Soon (within 30 days), Active, Expired, and Not
-                  Recorded warranties relative to today&apos;s date.
-                </p>
-              </article>
-            </div>
+              </div>
 
-            <div className="lp-features-row">
-              <article className="lp-feature-compact">
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '6px' }}>
-                  Completed vs Pending Repairs
-                </h3>
-                <p className="lp-flow-desc">
-                  Total Repair Expense sums Completed repairs only; Pending and In Progress estimates
-                  stay cleanly separated.
+              {/* Right: Concise Editorial Principles */}
+              <div className="lp-sustain-editorial">
+                <div className="lp-teal-eyebrow">Responsible Product Lifecycle</div>
+                <h2 className="lp-section-title lp-section-title--light">
+                  Better Decisions. Longer Product Lives. Less Waste.
+                </h2>
+                <p className="lp-section-lead lp-section-lead--light" style={{ marginBottom: '24px' }}>
+                  Organizing maintenance history helps keep working electronics in use longer.
                 </p>
-              </article>
 
-              <article className="lp-feature-compact">
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '6px' }}>
-                  50% High-Spend Alerts
-                </h3>
-                <p className="lp-flow-desc">
-                  Spots products whose cumulative completed repairs reach 50% or more of original
-                  purchase price.
-                </p>
-              </article>
-
-              <article className="lp-feature-compact">
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: '6px' }}>
-                  Chronological Lifecycle Feed
-                </h3>
-                <p className="lp-flow-desc">
-                  Merges purchase registration, warranty milestones, repairs, condition logs, and
-                  saved decisions in one date-sorted timeline.
-                </p>
-              </article>
+                <div className="lp-sustain-ledger">
+                  {RESPONSIBLE_PILLARS.map((pillar) => (
+                    <div key={pillar.title} className="lp-sustain-row">
+                      <span className="lp-sustain-numeral" aria-hidden="true">
+                        {pillar.numeral}
+                      </span>
+                      <div>
+                        <h3 className="lp-sustain-pillar-title">{pillar.title}</h3>
+                        <p className="lp-sustain-pillar-desc">{pillar.desc}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* E. Final CTA */}
-        <section className="lp-final-cta">
-          <div className="landing-container lp-cta-inner">
-            <div>
-              <h2 className="lp-section-title" style={{ color: 'var(--lp-cream)', marginBottom: '6px' }}>
-                Start managing your products with clarity.
-              </h2>
-              <p style={{ color: '#f1dfe5', maxWidth: 540, fontSize: '0.95rem' }}>
-                Create a free personal registry or open the preloaded sample workspace to explore
-                every workflow.
-              </p>
-            </div>
-            <div className="page-header-actions">
-              <Link to="/register" className="btn btn--secondary btn--lg">
-                Get Started
+        {/* SECTION 5: FINAL CALL TO ACTION */}
+        <section className="lp-cta-navy">
+          <div className="lp-architectural-panels lp-cta-panels" aria-hidden="true">
+            <div className="lp-arch-panel" />
+            <div className="lp-arch-panel lp-arch-panel--lit" />
+            <div className="lp-arch-panel lp-arch-panel--lit" />
+            <div className="lp-arch-panel" />
+            <div className="lp-arch-panel lp-arch-panel--lit" />
+            <div className="lp-arch-panel" />
+          </div>
+          <div className="lp-cta-glow" aria-hidden="true" />
+          <div className="landing-container lp-cta-spotlight">
+            <h2 className="lp-cta-spotlight-title">
+              Your Products Have a Story.
+              <br />
+              <span className="lp-hero-title-accent">Make Every Next Decision Count.</span>
+            </h2>
+            <p className="lp-cta-spotlight-lead">
+              Track what you own, understand what you spend, and make smarter repair-versus-replace
+              decisions with ReLife.
+            </p>
+            <div className="lp-cta-navy-actions">
+              <Link to="/register" className="lp-btn-primary">
+                <span>Get Started</span>
+                <ArrowRightIcon size={16} />
               </Link>
               <button
                 type="button"
-                className="lp-btn-primary"
+                className="lp-btn-secondary"
                 onClick={handleExploreDashboard}
               >
-                <span>Explore Dashboard</span>
-                <ArrowRightIcon size={16} />
+                Explore ReLife
               </button>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="lp-footer">
-        <div className="lp-footer-inner">
-          <span style={{ fontWeight: 700, color: '#faf6f0' }}>
-            ReLife — Repair Smart. Replace Wisely.
-          </span>
-          <span>Rule-based lifecycle &amp; decision platform · Transparent math · MERN Stack</span>
+      {/* SECTION 6: FOOTER */}
+      <footer className="lp-footer-navy">
+        <div className="landing-container">
+          <div className="lp-footer-grid">
+            <div className="lp-footer-brand-col">
+              <Link to="/" className="brand-link">
+                <div className="brand-mark">
+                  <BrandLogoIcon size={18} />
+                </div>
+                <div className="brand-text">
+                  <span className="brand-name" style={{ color: 'var(--lp-cream)' }}>
+                    ReLife
+                  </span>
+                </div>
+              </Link>
+              <div className="lp-footer-tagline">Repair Smart. Replace Wisely.</div>
+              <p className="lp-footer-desc">
+                A product lifecycle management platform for organizing electronics, tracking repair
+                and warranty history, and making transparent repair-versus-replace decisions.
+              </p>
+            </div>
+
+            <div className="lp-footer-links-col">
+              <div className="lp-footer-col-title">Navigation</div>
+              <ul className="lp-footer-list">
+                <li>
+                  <a href="#product">Product</a>
+                </li>
+                <li>
+                  <a href="#problem">The Problem</a>
+                </li>
+                <li>
+                  <a href="#how-it-works">How It Works</a>
+                </li>
+                <li>
+                  <a href="#features">Comparison</a>
+                </li>
+              </ul>
+            </div>
+
+            <div className="lp-footer-links-col">
+              <div className="lp-footer-col-title">Account</div>
+              <ul className="lp-footer-list">
+                <li>
+                  <Link to="/login">Login</Link>
+                </li>
+                <li>
+                  <Link to="/register">Register</Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="lp-footer-bottom">
+            <span>© 2026 ReLife. All rights reserved.</span>
+            <span>Repair Smart. Replace Wisely.</span>
+          </div>
         </div>
       </footer>
     </div>
